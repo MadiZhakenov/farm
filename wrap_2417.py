@@ -75,12 +75,13 @@ class Beats:
 
 
 BEATS_DIR = ROOT / "output/_work/2417/beats"
+BEATS_KEY = lambda ad: f"{Path(ad).stem}.npy"   # noqa: E731 — 2550: ключ с папкой (одинаковые имена реклам в разных партиях)
 
 
 def beats(ad: Path) -> Beats:
     """Такты рекламы; кадры 108×192 @10 к/с берутся из кэша (beats_2417_cache.py считает их заранее на ноутбуке)."""
     w, h = 108, 192
-    cf = BEATS_DIR / f"{Path(ad).stem}.npy"
+    cf = BEATS_DIR / BEATS_KEY(ad)
     if cf.exists():
         raw = np.load(cf).tobytes()
     else:

@@ -10,17 +10,21 @@ import puppeteer from "puppeteer-core";
 const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const [jobsPath, nTabs = "6"] = process.argv.slice(2);
 const jobs = JSON.parse(fs.readFileSync(jobsPath, "utf8"));
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true,
-  args: ["--allow-file-access-from-files", "--hide-scrollbars", "--force-color-profile=srgb", "--font-render-hinting=none"] });
+// каждая «вкладка» — свой Chrome с одной страницей: фоновые вкладки одного Chrome засыпают и снимок зависает
+const ARGS = ["--allow-file-access-from-files", "--hide-scrollbars", "--force-color-profile=srgb", "--font-render-hinting=none",
+  "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"];
+const browsers = [];
 
 const boxes = {};
 let next = 0, done = 0;
 async function worker() {
-  const page = await browser.newPage();
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ARGS, protocolTimeout: 60000 });
+  browsers.push(browser);
+  const page = (await browser.pages())[0] || await browser.newPage();
   await page.setViewport({ width: 1080, height: 1440, deviceScaleFactor: 1 });
   while (next < jobs.length) {
     const j = jobs[next++];
-    await page.goto(pathToFileURL(j.html).href, { waitUntil: "load" });
+    await page.goto(pathToFileURL(j.html).href, { waitUntil: "load", timeout: 20000 });
     await page.evaluate(() => document.fonts.ready);
     const info = await page.evaluate(() => {
       if (window.__fit) window.__fit();
@@ -53,5 +57,5 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: Math.min(+nTabs, jobs.length) }, worker));
 fs.writeFileSync(path.join(path.dirname(jobsPath), "boxes.json"), JSON.stringify(boxes, null, 1));
-await browser.close();
+for (const b of browsers) await b.close();
 console.log(`готово ${done}`);

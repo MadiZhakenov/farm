@@ -217,7 +217,24 @@ def page(body: str, theme: dict) -> str:
             f'<body style="{vars_}">{body}</body></html>')
 
 
+def balance(text: str, maxlen: int = 26) -> str:
+    """Длинная строка без переносов → 2–3 строки по смыслу (после запятой/точки, иначе ровно по длине)."""
+    if "\n" in text or len(text) <= maxlen:
+        return text
+    w = text.split(" ")
+    k = 2 if len(text) <= 2 * maxlen else 3
+    best = None
+    import itertools
+    for cut in itertools.combinations(range(1, len(w)), k - 1):
+        parts = [" ".join(w[i:j]) for i, j in zip((0,) + cut, cut + (len(w),))]
+        score = max(map(len, parts)) - sum(6 for q in parts[:-1] if q[-1] in ",.:…»")
+        if best is None or score < best[0]:
+            best = (score, parts)
+    return "\n".join(best[1])
+
+
 def cap_html(text: str, th: dict, size: int) -> str:
+    text = balance(text)
     cls = f'cap {th["capfont"]} {th["capstyle"]}'
     st = 2 * round(size * 0.055)
     return f'<div class="{cls}" style="font-size:{size}px;--st:{st}px">{rich(text)}</div>'

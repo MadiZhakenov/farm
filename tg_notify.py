@@ -138,6 +138,15 @@ def video_info(f: Path) -> dict:
         return {}
 
 
+def pix_fmt(f: Path) -> str:
+    try:
+        r = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt",
+                            "-of", "csv=p=0", str(f)], capture_output=True, timeout=30, creationflags=NO_WIN)
+        return r.stdout.decode().strip().strip(",")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def _cached(f: Path, suffix: str) -> Path:
     import hashlib
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -174,9 +183,10 @@ def upload_copy(f: Path, cap: int | None = None) -> Path:
     """Копия ролика для Телеграма, если он больше лимита (файл ≤ 49 МБ, весь альбом ≤ 45 МБ): NVENC под нужный размер.
     Оригинал в папке примера не меняется."""
     cap = min(cap or MAX_UP, MAX_UP)
-    if f.stat().st_size <= cap:
+    if f.stat().st_size <= cap and pix_fmt(f) in ("yuv420p", "yuvj420p", ""):
         return f
-    t = _cached(f, f".{cap // 1024}.mp4")
+    t = _cached(f, f".{cap // 1024}.420.mp4")             # 2129 (21.12): RGB/4:4:4 исходник → копия тоже 4:4:4, размер
+                                                           # не ужимался, а iPhone такое не играет — всегда yuv420p
     dur = max(1.0, float(video_info(f).get("duration") or 1))
     for k in (0.9, 0.75, 0.6):                             # не влезло — ещё ниже битрейт
         if t.exists():
@@ -184,7 +194,7 @@ def upload_copy(f: Path, cap: int | None = None) -> Path:
         br = max(500_000, min(8_000_000, int(cap * 8 / dur * k) - 128_000))
         w = 1080 if br >= 3_500_000 else 720                # на низком битрейте 720 смотрится чище
         tmp = t.with_suffix(".tmp.mp4")
-        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(f), "-vf", f"scale='min({w},iw)':-2", "-c:v", "h264_nvenc",
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(f), "-vf", f"scale='min({w},iw)':-2,format=yuv420p", "-c:v", "h264_nvenc",
                         "-preset", "p5", "-b:v", str(br), "-maxrate", str(br), "-bufsize", str(2 * br), "-c:a", "aac",
                         "-b:a", "128k", "-movflags", "+faststart", str(tmp)], capture_output=True, timeout=900, creationflags=NO_WIN)
         if tmp.exists() and 0 < tmp.stat().st_size <= cap:
