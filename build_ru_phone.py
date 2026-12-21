@@ -18,7 +18,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from ru_phone_stories import STORIES
+import importlib
+from ru_phone_stories import STORIES as _S0
+STORIES = list(_S0)
+for _p in "abcde":                                  # остальные 45 историй — ru_phone_stories_<a..e>.py
+    try:
+        STORIES += importlib.import_module(f"ru_phone_stories_{_p}").STORIES
+    except ModuleNotFoundError:
+        pass
 
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "output" / "_work" / "ru_phone"
@@ -117,7 +124,7 @@ html,body{{margin:0;width:{W}px;height:{H}px;overflow:hidden;background:#000;fon
 .bg.blur{{filter:blur(42px) brightness(.5) saturate(1.3)}}
 .shade{{position:absolute;inset:0}}
 .grp{{position:absolute;left:0;width:{W}px;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0}}
-.cap{{width:720px;text-align:center;font-weight:800;color:#fff;line-height:1.13;letter-spacing:-.01em}}
+.cap{{width:720px;white-space:nowrap;text-align:center;font-weight:800;color:#fff;line-height:1.13;letter-spacing:-.01em}}
 .cap.TT{{font-family:TT;font-weight:700}}
 .cap.sh{{text-shadow:0 3px 14px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.6)}}
 .cap.st{{-webkit-text-stroke:var(--st) #000;paint-order:stroke fill;text-shadow:0 3px 10px rgba(0,0,0,.35)}}
@@ -151,13 +158,13 @@ img.e{{height:1.05em;width:auto;vertical-align:-.17em;margin:0 .03em}}
 .ck.on{{background:var(--acc);border-color:var(--acc)}} .li.on .t{{color:#8e8e93}}
 .dash{{width:10px;height:10px;border-radius:50%;background:#e5e5ea;flex:none;margin-top:17px}}
 /* чат */
-.msgs{{display:flex;flex-direction:column;padding:12px 24px 28px;gap:7px}}
-.b{{max-width:78%;padding:15px 24px;border-radius:34px;font-size:33px;line-height:1.27;position:relative}}
+.msgs{{display:flex;flex-direction:column;padding:8px 22px 22px;gap:6px}}
+.b{{max-width:80%;padding:13px 22px;border-radius:32px;font-size:31px;line-height:1.25;position:relative}}
 .b.in{{align-self:flex-start;background:var(--bin)}} .b.out{{align-self:flex-end;background:var(--bout)}}
 .b .who{{display:block;font-size:24px;font-weight:650;margin-bottom:3px}}
 .b .tm{{float:right;font-size:20px;margin:14px -6px -8px 14px;opacity:.6}}
 .day{{align-self:center;font-size:22px;font-weight:600;color:#c7c7cc;padding:6px 18px;border-radius:20px;background:var(--dayb,transparent);margin:6px 0}}
-.stk{{width:250px;border-radius:26px;display:block}} .stkw{{max-width:none;padding:0;background:none!important}}
+.stk{{width:220px;border-radius:26px;display:block}} .stkw{{max-width:none;padding:0;background:none!important}}
 .gap{{height:10px}}
 .rd{{align-self:flex-end;font-size:21px;color:#8e8e93;margin:-2px 6px 0}}
 .ih{{display:flex;flex-direction:column;align-items:center;padding:4px 0 16px;background:var(--hbg);position:relative}}
@@ -194,12 +201,14 @@ img.e{{height:1.05em;width:auto;vertical-align:-.17em;margin:0 .03em}}
 
 FIT = """<script>
 window.__fit = () => {
+  for (const c of document.querySelectorAll('.cap')) { let fs = parseFloat(c.style.fontSize);
+    while (c.scrollWidth > 720 && fs > 36) { fs -= 2; c.style.fontSize = fs + 'px'; c.style.setProperty('--st', (2 * Math.round(fs * .055)) + 'px'); } }
   const g = document.querySelector('.grp'); const [y0, y1] = [%d, %d];
   const h = g.getBoundingClientRect().height; const s = Math.min(1, (y1 - y0) / h);
   window.__scale = s;
   g.style.transform = `scale(${s})`; g.style.top = (y0 + ((y1 - y0) - h * s) / 2) + 'px';
 };
-</script>""" % (SAFE[1], SAFE[3])
+</script>""" % (SAFE[1] + 10, SAFE[3] - 4)
 
 
 def page(body: str, theme: dict) -> str:
@@ -253,7 +262,7 @@ def scr_chat(d, th, r):
                 f'<div class="st">{rich(d["sub"])}</div></div>'
                 f'<svg width="10" height="36" viewBox="0 0 10 36"><g fill="#fff"><circle cx="5" cy="6" r="3.5"/><circle cx="5" cy="18" r="3.5"/><circle cx="5" cy="30" r="3.5"/></g></svg></div>')
     else:
-        head = (f'<div class="ih"><span class="bk">‹</span>{avatar(d["name"], 92, r)}'
+        head = (f'<div class="ih"><span class="bk">‹</span>{avatar(d["name"], 78, r)}'
                 f'<div class="nm">{rich(d["name"])} <span class="gray">›</span></div></div>')
     names_col = ["#6ab3f3", "#f08a5d", "#7bc862", "#e57d9a", "#c58af9"]
     who_col: dict[str, str] = {}
@@ -457,6 +466,6 @@ if __name__ == "__main__":
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default=str(WORK / "test"))
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--tabs", type=int, default=8)
+    ap.add_argument("--tabs", type=int, default=3)
     a = ap.parse_args()
     build([int(x) for x in a.only.split(",") if x] or None, Path(a.out), a.seed, a.tabs)

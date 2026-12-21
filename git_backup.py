@@ -11,6 +11,14 @@
 - такие файлы остаются как есть на диске, а в Телеграм приходит сообщение, что именно не вошло.
 Ошибка отправки на GitHub — тоже сообщение в Телеграм; без проблем бот молчит.
 Журнал — output/_work/git_backup.log, последний итог — output/_work/git_backup.json.
+
+Второй шаг (юзер 21.12: «да, копируй на NAS раз в день») — рабочие записи дашборда, которых нет в git, одним zip на
+NAS: \\\\192.168.11.87\\Madi\\_farm_archive\\_daily_state\\farm_state_<дата>.zip, хранятся последние 30 дней.
+В zip: output/_work/*.json|txt|log|py|ps1|sh|md|csv (очередь, оценки тестов, журнал ссылок ClickUp, отметки
+Телеграма, скрипты запуска), _projects/, _farm_jobs/, _archive_lists/, */test/info.json и output/_примеры/*/подпись.txt.
+Ключи и пароли (tg_bot.json, clickup.json, dashboard_auth.json, пароль дашборда) на NAS НЕ копируются.
+Восстановить: распаковать zip в папку farm (пути внутри — от корня farm).
+    python git_backup.py --nas      только копия на NAS
 """
 from __future__ import annotations
 
@@ -20,13 +28,20 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "output" / "_work"
 LOG = WORK / "git_backup.log"
 STATE = WORK / "git_backup.json"
+NAS_STATE = Path(r"\\192.168.11.87\Madi\_farm_archive\_daily_state")
+NAS_KEEP = 30
+STATE_EXT = {".json", ".txt", ".log", ".py", ".ps1", ".sh", ".md", ".csv", ".jsonl", ".state"}
+STATE_DIRS = ("_projects", "_farm_jobs", "_archive_lists")
+NO_SECRET = {"tg_bot.json", "clickup.json", "dashboard_auth.json", "dashboard_password.txt"}
 NO_WIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 GIT = shutil.which("git") or r"C:\Program Files\Git\cmd\git.exe"
 MAX_MB = 50
@@ -99,8 +114,51 @@ def secret_hits(files: list[str]) -> dict[str, str]:
     return hits
 
 
+def state_files() -> list[Path]:
+    out = [p for p in WORK.iterdir() if p.is_file() and p.suffix.lower() in STATE_EXT]
+    for d in STATE_DIRS:
+        if (WORK / d).is_dir():
+            out += [p for p in (WORK / d).rglob("*") if p.is_file()]
+    out += list(WORK.glob("*/test/info.json"))
+    out += list((ROOT / "output" / "_примеры").glob("*/подпись.txt"))
+    return [p for p in out if p.name.lower() not in NO_SECRET and not SECRET_NAME.search(p.name)
+            and p.stat().st_size < 50e6]
+
+
+def nas_state() -> str:
+    """Zip рабочих записей → NAS; вернёт строку для журнала, при ошибке — исключение."""
+    files = state_files()
+    day = time.strftime("%Y-%m-%d")
+    with tempfile.TemporaryDirectory() as tmp:
+        z = Path(tmp) / f"farm_state_{day}.zip"
+        with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+            for p in files:
+                try:
+                    zf.write(p, p.relative_to(ROOT).as_posix())
+                except OSError:                                     # файл переписали на ходу — пропускаем
+                    pass
+        NAS_STATE.mkdir(parents=True, exist_ok=True)
+        dst, part = NAS_STATE / z.name, NAS_STATE / (z.name + ".part")
+        shutil.copyfile(z, part)
+        if part.stat().st_size != z.stat().st_size:
+            raise RuntimeError(f"NAS: размер копии не совпал ({part})")
+        os.replace(part, dst)
+        size = dst.stat().st_size
+    old = sorted(NAS_STATE.glob("farm_state_*.zip"))[:-NAS_KEEP]
+    for p in old:
+        p.unlink(missing_ok=True)
+    return f"NAS: {dst} — {len(files)} файлов, {size / 1e6:.1f} МБ" + (f", удалено старых {len(old)}" if old else "")
+
+
 def main() -> int:
     dry = "--dry" in sys.argv
+    if "--nas" in sys.argv:
+        try:
+            log(nas_state())
+            return 0
+        except Exception as e:
+            log(f"ОШИБКА NAS: {e}")
+            return 1
     t0 = time.time()
     res = {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "ok": False, "commit": None, "files": 0, "skipped": {}, "err": ""}
     try:
@@ -159,6 +217,13 @@ def main() -> int:
         res["err"] = str(e)[-800:]
         log(f"ОШИБКА: {res['err']}")
         notify(f"⚠ Автосохранение farm не прошло: {res['err'][:600]}\nЖурнал: output/_work/git_backup.log")
+    try:                                                            # рабочие записи дашборда → NAS (не зависит от git)
+        res["nas"] = nas_state()
+        log(res["nas"])
+    except Exception as e:
+        res["ok"], res["nas_err"] = False, str(e)[-600:]
+        log(f"ОШИБКА NAS: {res['nas_err']}")
+        notify(f"⚠ Копия рабочих записей farm на NAS не прошла: {res['nas_err'][:500]}\nЖурнал: output/_work/git_backup.log")
     res["sec"] = round(time.time() - t0, 1)
     WORK.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
