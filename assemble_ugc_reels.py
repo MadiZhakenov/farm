@@ -71,6 +71,7 @@ _EMOJI_RE = re.compile(
     r"(?:\u200D[\U0001F300-\U0001FAFF\U00002600-\U000027BF\u2640-\u2642\uFE0F]*)*"
     r"|[\u2600-\u26FF\u2700-\u27BF]\uFE0F?"
     r"|\u2764\uFE0F?"
+    r"|[\u2B50\u2B55]\uFE0F?"
     ")"
 )
 

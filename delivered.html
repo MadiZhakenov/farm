@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Сдано</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+body{background:#0d1117;color:#e6edf3;font:14px system-ui,sans-serif;margin:0;padding:24px 16px;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.w{max-width:960px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.m{color:#8b949e;font-size:13px}a{color:#58a6ff}
+.c{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 14px;margin-top:10px}
+.top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+input{flex:1;min-width:180px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:9px 10px;font-size:14px}
+.f button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:8px 12px;font-size:13px;cursor:pointer}
+.f button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.sum{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}.sum b{font-size:20px;display:block}
+.day{margin:20px 0 2px;color:#8b949e;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.r{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.t{font-weight:600;font-size:15px}.id{color:#79c0ff;margin-right:6px}
+.st{white-space:nowrap;border-radius:10px;padding:2px 9px;font-size:12px}
+.ok{background:#12361f;color:#56d364}.warn{background:#3b2a10;color:#e3b341}.bad{background:#3c1618;color:#ff7b72}
+.wait{background:#1f2a37;color:#79c0ff}.none{background:#22272e;color:#8b949e}
+.fl{margin-top:8px;border-top:1px solid #21262d}
+.fr{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #21262d;font-size:13px}
+.fr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.fr .cnt{white-space:nowrap;color:#c9d1d9}.tag{background:#21262d;border-radius:4px;padding:1px 6px;font-size:11px;color:#8b949e}
+.cp{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer}
+details summary{cursor:pointer;color:#8b949e;margin-top:22px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+nav.tabs a{display:inline-flex;align-items:center;gap:6px;color:#c9d1d9;text-decoration:none;font-size:14px;line-height:1.2;padding:7px 12px;border:1px solid #30363d;border-radius:8px;background:#161b22}
+nav.tabs a[hidden]{display:none}nav.tabs a i{font-style:normal;font-size:15px;line-height:1}nav.tabs a span{white-space:nowrap}
+nav.tabs a:hover{border-color:#58a6ff}nav.tabs a.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+@media (max-width:600px){nav.tabs{margin-left:0;width:100%;flex-wrap:nowrap;gap:4px}
+nav.tabs a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;padding:8px 0;font-size:11.5px;letter-spacing:-.2px}
+nav.tabs a i{font-size:20px}nav.tabs a span{overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+.btns{margin-top:8px}.exb{background:#238636;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer}
+.exb.open{background:#30363d}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:10px}
+.tile{position:relative;padding:0;border:0;background:#000;border-radius:8px;overflow:hidden;cursor:pointer;aspect-ratio:9/16;min-width:0;display:block;width:100%}
+.tile.car{aspect-ratio:3/4}.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .bd{position:absolute;left:5px;top:5px;background:rgba(0,0,0,.7);color:#fff;font-size:11px;padding:1px 6px;border-radius:4px}
+.tile .pi{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;text-shadow:0 1px 8px #000;pointer-events:none}
+.tile:hover{outline:2px solid #58a6ff}
+.ldg{color:#8b949e;font-size:13px;margin-top:10px}
+#PL{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;height:100vh;height:100dvh}
+#PL[hidden]{display:none}
+.plt{display:flex;align-items:center;gap:8px;padding:8px calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));padding-top:max(8px,env(safe-area-inset-top));color:#fff;font-size:14px;flex:none}
+.plt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plt button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:8px;min-width:46px;height:42px;font-size:17px;cursor:pointer;padding:0 12px}
+#PLH{font-size:13px;font-weight:700}#PLH.on{background:#1f6feb}#PLH[hidden]{display:none}
+.pls{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;touch-action:pan-y;padding:0 env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 12px) env(safe-area-inset-left)}
+#PLV,#PLI{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+#PLV[hidden],#PLI[hidden]{display:none}
+.pn{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:70px;border:0;border-radius:10px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:32px;cursor:pointer;z-index:2}
+.pn.p{left:6px}.pn.n{right:6px}.pn:disabled{opacity:0;pointer-events:none}
+.t{overflow-wrap:anywhere}.c{min-width:0}html,body{overflow-x:hidden}
+@media (max-width:600px){.tg{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.exb{width:100%;padding:11px}}
+.err{background:#3c1618;color:#ff7b72;border-radius:6px;padding:8px 12px;margin-top:10px}
+.more{display:block;width:100%;margin-top:14px;background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:12px;font-size:14px;cursor:pointer}.more:hover{border-color:#58a6ff}
+@media (max-width:600px){body{padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}h1{font-size:18px}.c{padding:11px}
+.f{display:flex;gap:6px;width:100%}.f button{flex:1;padding:10px 0;font-size:14px}
+.r{flex-direction:column;gap:4px}.cp{padding:6px 10px}}
+</style></head><body><div class="w">
+<header class="top"><h1>✅ Сдано</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done" class="on"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=4"></script>
+<div class="m">Всё, что сдано на NAS. <b>«Сдано полностью»</b> = все папки из отчёта о сдаче есть на NAS, в каждой столько роликов
+(каруселей), сколько написано в её названии, пустых и битых файлов нет. Если команда уже забрала файлы с NAS, страница помнит, сколько было при сдаче. Считается по самому NAS и обновляется само.</div>
+<div class="sum" id="SUM"></div>
+<div id="ERR"></div>
+<div class="top"><input id="Q" placeholder="поиск: ID, название, промокод, папка"><div class="f" id="F">
+<button data-f="all" class="on">все</button><button data-f="today">сегодня</button><button data-f="week">7 дней</button><button data-f="prob">проблемы</button></div></div>
+<div id="L"></div>
+<details id="OD"><summary id="OS"></summary><div id="O"></div></details>
+</div>
+<div id="PL" hidden><div class="plt"><span id="PLT"></span><button id="PLH" title="оригинальное качество (тяжелее)">HD</button><button id="PLF" title="на весь экран">⛶</button><button id="PLX" title="закрыть">✕</button></div><div class="pls" id="PLS"><button class="pn p" id="PLP">‹</button><video id="PLV" controls playsinline preload="auto"></video><img id="PLI" alt="" hidden><button class="pn n" id="PLN">›</button></div></div>
+<script>
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};
+if(location.port!=="8767")document.getElementById("out").hidden=false;
+const ST={ok:["ok","✅ сдано полностью"],short:["warn","⚠ не хватает"],bad:["bad","⚠ битые файлы"],missing:["bad","❌ папки нет на NAS"],
+  writing:["wait","⏳ ещё копируется"],building:["wait","⏳ ещё собирается — на NAS после сборки"],count:["wait","… считаю NAS"],none:["none","без ссылок на NAS"],
+  taken:["ok","✅ сдано · файлы уже забрали"],gone:["none","✅ сдано · папки уже убрали с NAS"],less:["warn","⚠ на NAS меньше, чем сдавали?"],nodrive:["bad","⚠ IG не на Google Drive"]};
+let D=null, filt="all";
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const pad=n=>String(n).padStart(2,"0");
+const dt=s=>{const d=new Date(s*1000);return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+function dayName(s){const d=new Date(s*1000),n=new Date(),y=new Date(n);y.setDate(n.getDate()-1);
+  if(d.toDateString()===n.toDateString())return"сегодня";if(d.toDateString()===y.toDateString())return"вчера";
+  return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}`}
+const plat=n=>{const m=n.match(/_(TT|YT|IG|INSTA)(?=_|$)/i);return m?m[1].toUpperCase():(/carous|car_|карус/i.test(n)?"карусели":"")};
+const unit=k=>k==="карусели"?"кар.":(k==="картинки"?"карт.":"");
+function short(p){let n=0;for(const f of p.folders)if(f.state==="short"&&f.target)n+=Math.max(0,f.target-(f.peak||0));return n}
+function badge(p){const s=ST[p.state]||ST.none;let t=s[1];
+  if(p.state==="short"){const n=short(p);if(n)t+=" "+n}
+  if(p.state==="bad"){const b=p.folders.reduce((a,f)=>a+(f.bad||0),0),q=p.folders.reduce((a,f)=>a+(f.part||0),0);t=b?t+" "+b:"⚠ лишние .part";if(b&&q)t+=` + .part ${q}`}
+  return el("span","st "+s[0],t)}
+function folderRow(f){
+  const r=el("div","fr");const tg=plat(f.name);if(tg)r.append(el("span","tag",tg));
+  r.append(el("span","nm",f.name));
+  let c="";if(f.state==="building")c=`собирается: ${f.done} из ${f.target||"?"}`;else if(f.state==="missing")c="нет на NAS";else if(f.state==="gone")c=(f.target?f.target+" · ":"")+"папку уже убрали с NAS";else if(f.state==="count")c="считаю…";
+  else if(f.state==="taken")c=`${f.target?f.target+" · ":""}на NAS пусто — забрали`;
+  else{const pk=Math.round(f.peak??f.done);c=`${pk}${f.target?" / "+f.target:""} ${unit(f.kind)}`;
+    if(Math.round(f.done)<pk)c+=` · сейчас ${Math.round(f.done)} (остальное забрали)`;if(f.bad)c+=` · битых ${f.bad}`;if(f.part)c+=` · недокопированных .part ${f.part}`}
+  if(f.state==="nodrive")c+=" · нет ссылки на Google Drive";
+  const ok=f.state==="ok"||f.state==="taken"?" ✓":(["short","less","bad","missing","nodrive"].includes(f.state)?" ⚠":"");
+  r.append(el("span","cnt",c+ok));if(f.extra)r.append(el("span","tag","добор"));
+  if(f.drive){const a=el("a","tag","Drive ↗");a.href=f.drive;a.target="_blank";a.rel="noopener";r.append(a)}
+  const b=el("button","cp","📋");b.title="скопировать путь";b.onclick=async()=>{try{await navigator.clipboard.writeText(f.path);b.textContent="✓"}catch(e){prompt("путь:",f.path)}setTimeout(()=>b.textContent="📋",1500)};
+  r.append(b);return r}
+function card(p){
+  const c=el("div","c"),r=el("div","r"),l=el("div");
+  const t=el("div","t");if(p.id)t.append(el("span","id",p.id));t.append(document.createTextNode(p.title.replace(/^POST-?\d+\s*/,"").replace(new RegExp("^"+(p.id||"-")+"\\s+"),"")));
+  l.append(t);const tot=p.folders.reduce((a,f)=>a+(f.state==="taken"||f.state==="gone"?(f.target||0):(f.state!=="missing"&&f.state!=="count"&&f.state!=="building"?Math.round(f.peak??f.done??0):0)),0);
+  const kinds=new Set(p.folders.map(f=>f.kind).filter(Boolean));
+  if(p.state==="building"){const got=p.folders.reduce((a,f)=>a+(f.state==="building"?(f.done||0):0),0),want=p.folders.reduce((a,f)=>a+(f.target||0),0);
+    l.append(el("div","m",`ещё не сдан · собрано ${got}${want?" из "+want:""} · примеры готовы ${dt(p.at)} · примеров ${p.samples}`))}
+  else l.append(el("div","m",`сдан ${dt(p.at)} · сдано ${tot} ${kinds.has("карусели")&&kinds.size===1?"каруселей":"шт."} в ${p.folders.length} ${p.folders.length===1?"папке":"папках"} · примеров ${p.samples}`));
+  r.append(l,badge(p));c.append(r);
+  if(p.samples){const bt=el("div","btns"),b=el("button","exb");const lbl=()=>b.textContent=(openEx.has(p.dir)?"▲ Скрыть примеры":"▶ Примеры")+` (${p.samples})`;
+    lbl();bt.append(b);c.append(bt);let box=null;
+    const show=()=>{box=el("div","ldg","загружаю примеры…");bt.after(box);b.classList.add("open");examples(p).then(x=>{if(box.isConnected){box.replaceWith(x);box=x}})};
+    b.onclick=()=>{if(openEx.has(p.dir)){openEx.delete(p.dir);box&&box.remove();b.classList.remove("open")}else{openEx.add(p.dir);show()}lbl()};
+    if(openEx.has(p.dir))show()}
+  if(p.folders.length){const fl=el("div","fl");p.folders.forEach(f=>fl.append(folderRow(f)));c.append(fl)}
+  return c}
+const openEx=new Set(), EXC={};
+async function examples(p){                                    // превью-картинки; ролик — в плеере по нажатию
+  const items=EXC[p.dir]||(EXC[p.dir]=await (login(await fetch("/api/examples?d="+encodeURIComponent(p.dir)))).json());
+  const g=el("div","tg"),title=(p.id?p.id+" · ":"")+(p.title||"").replace(/^POST-?\d+\s*/,"").replace(new RegExp("^"+(p.id||"-")+"\\s+"),"").split(" · ")[0];
+  const vids=items.filter(x=>x.v);
+  vids.forEach((x,i)=>{const b=el("button","tile"),im=el("img");im.loading="lazy";im.src=x.th;im.alt="";
+    b.append(im,el("span","bd",plat(x.n)||"видео"),el("span","pi","▶"));b.onclick=()=>plOpen(vids.map(v=>({...v,tag:plat(v.n)})),i,title);g.append(b)});
+  const cars={};for(const x of items.filter(x=>!x.v)){const k=x.g||((x.n.match(/^sort_\d+_(.+)$/)||[])[1])||x.n;(cars[k]=cars[k]||[]).push(x)}
+  Object.values(cars).forEach((sl,ci)=>{const b=el("button","tile car"),im=el("img");im.loading="lazy";im.src=sl[0].th;im.alt="";
+    b.append(im,el("span","bd",`карусель ${ci+1} · ${sl.length} сл.`));b.onclick=()=>plOpen(sl.map(v=>({...v,tag:"слайд"})),0,title);g.append(b)});
+  if(!items.length)return el("div","ldg","примеров нет");
+  return g}
+// ---- плеер на весь экран: свайп/стрелки — следующий, «назад» на телефоне — закрыть
+const $=id=>document.getElementById(id), PL={list:[],i:0,title:""};
+function plOpen(list,i,title){PL.list=list;PL.i=i;PL.title=title;$("PL").hidden=false;document.body.style.overflow="hidden";
+  if(!(history.state&&history.state.pl))history.pushState({pl:1},"");plShow()}
+function plShow(){const it=PL.list[PL.i],v=$("PLV"),im=$("PLI");
+  $("PLT").textContent=`${PL.title} · ${it.tag||""} ${PL.i+1} / ${PL.list.length}`;
+  $("PLP").disabled=PL.i<=0;$("PLN").disabled=PL.i>=PL.list.length-1;
+  const h=$("PLH");h.hidden=!it.v||it.src===it.hd;h.classList.toggle("on",PL.hd&&!h.hidden);
+  if(it.v){im.hidden=true;v.hidden=false;v.poster=it.th;v.src=PL.hd&&!h.hidden?it.hd:it.src;v.play().catch(()=>{})}
+  else{v.pause();v.removeAttribute("src");v.hidden=true;im.hidden=false;im.src=it.src}
+  const nx=PL.list[PL.i+1];if(nx)(new Image()).src=nx.v?nx.th:nx.src}
+function plGo(d){const j=PL.i+d;if(j<0||j>=PL.list.length)return;PL.i=j;plShow()}
+function plClose(fromPop){if($("PL").hidden)return;const v=$("PLV");v.pause();v.removeAttribute("src");v.load();
+  $("PL").hidden=true;document.body.style.overflow="";if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  if(!fromPop&&history.state&&history.state.pl)history.back()}
+$("PLX").onclick=()=>plClose(false);$("PLP").onclick=()=>plGo(-1);$("PLN").onclick=()=>plGo(1);
+$("PLV").onended=()=>plGo(1);
+$("PLH").onclick=()=>{const v=$("PLV"),t=v.currentTime;PL.hd=!PL.hd;plShow();     // лёгкая копия ↔ оригинал, с того же места
+  v.addEventListener("loadedmetadata",()=>{v.currentTime=t},{once:true})};                                  // ролик кончился — следующий
+$("PLF").onclick=()=>{const v=$("PLV"),t=v.hidden?$("PL"):v;
+  if(document.fullscreenEnabled&&t.requestFullscreen)t.requestFullscreen().catch(()=>{});
+  else if(!v.hidden&&v.webkitEnterFullscreen)v.webkitEnterFullscreen();    // iPhone: полный экран только у самого видео
+  else if(t.webkitRequestFullscreen)t.webkitRequestFullscreen()};
+addEventListener("popstate",()=>plClose(true));
+addEventListener("keydown",e=>{if($("PL").hidden)return;if(e.key==="Escape")plClose(false);if(e.key==="ArrowRight")plGo(1);if(e.key==="ArrowLeft")plGo(-1)});
+let tx=0,ty=0;$("PLS").addEventListener("touchstart",e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+$("PLS").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy))plGo(dx<0?1:-1)},{passive:true});
+const playing=()=>!$("PL").hidden;
+function match(p,q){if(!q)return true;q=q.toLowerCase();
+  return (p.id||"").includes(q)||(p.title||"").toLowerCase().includes(q)||(p.dir||"").toLowerCase().includes(q)||p.folders.some(f=>f.name.toLowerCase().includes(q))}
+function render(){
+  if(!D)return;const q=document.getElementById("Q").value.trim(),now=Date.now()/1000;
+  const real=D.projects.filter(p=>!p.dir.startsWith("_"));
+  const today=real.filter(p=>dayName(p.at)==="сегодня").length,week=real.filter(p=>now-p.at<7*86400).length;
+  const PR=["short","less","bad","missing"],prob=real.filter(p=>PR.includes(p.state)).length;
+  const S=document.getElementById("SUM");S.innerHTML="";
+  [[real.length,"проектов сдано"],[today,"сегодня"],[week,"за 7 дней"],[prob,"с проблемами"]].forEach(([n,t])=>{const d=el("div","m");d.append(el("b",null,n),document.createTextNode(t));S.append(d)});
+  const info=el("div","m");info.textContent=D.pass_done?`NAS проверен ${dt(D.scan_t)} · папок посчитано ${D.counted}`:`NAS считается первый раз: ${D.counted} папок… (страница обновится сама)`;S.append(info);
+  const E=document.getElementById("ERR");E.innerHTML="";if(D.err)E.append(el("div","err",D.err));
+  const list=real.filter(p=>match(p,q)&&(filt==="all"||(filt==="today"&&dayName(p.at)==="сегодня")||(filt==="week"&&now-p.at<7*86400)||(filt==="prob"&&PR.includes(p.state))));
+  // страницы по 7 дней (юзер 21.12): сразу — последние 7 дней, «ещё 7 дней» добавляет следующую неделю; поиск — по всем
+  let shown=list,cut=0;
+  if(!q&&filt==="all"){cut=now-WEEK*weeks;while(list.length&&!list.some(p=>(p.at||0)>=cut)){weeks++;cut=now-WEEK*weeks}
+    shown=list.filter(p=>(p.at||0)>=cut)}
+  const L=document.getElementById("L");L.innerHTML="";let last="";
+  if(!list.length)L.append(el("div","c m","ничего не найдено"));
+  for(const p of shown){const d=dayName(p.at);if(d!==last){L.append(el("div","day",d));last=d}L.append(card(p))}
+  const rest=list.length-shown.length;
+  if(rest){const b=el("button","more",`ещё 7 дней ↓  (старше ${weeks*7} дн: ${rest})`);
+    b.onclick=()=>{const old=list.filter(p=>!((p.at||0)>=cut));if(!old.some(p=>p.at))weeks=1e6;else{do{weeks++}while(!old.some(p=>(p.at||0)>=now-WEEK*weeks))};render()};L.append(b)}
+  const O=D.others.filter(o=>!q||o.id.toLowerCase().includes(q.toLowerCase())||o.folders.some(f=>f.name.toLowerCase().includes(q.toLowerCase())));
+  document.getElementById("OS").textContent=`На NAS без отчёта о сдаче — ${O.length} (старые проекты и папки вне общих правил)`;
+  const OE=document.getElementById("O");if(document.getElementById("OD").open||O.length<40){OE.innerHTML="";for(const o of O){const c=el("div","c");
+    c.append(el("div","t",o.id),el("div","m",`последнее изменение ${dt(o.at)}`));const fl=el("div","fl");o.folders.forEach(f=>fl.append(folderRow(f)));c.append(fl);OE.append(c)}}
+}
+let lastT="";const WEEK=7*86400;let weeks=1;
+async function load(){const t=await (login(await fetch("/api/delivered",{cache:"no-cache"}))).text();
+  if(t===lastT||playing())return;lastT=t;D=JSON.parse(t);render()}   // пока смотрите пример — страница не перерисовывается
+document.getElementById("Q").oninput=render;
+document.getElementById("OD").ontoggle=render;
+document.querySelectorAll("#F button").forEach(b=>b.onclick=()=>{filt=b.dataset.f;weeks=1;document.querySelectorAll("#F button").forEach(x=>x.classList.toggle("on",x===b));render()});
+
+// свежие данные: сразу, когда вернулись в приложение/на вкладку или появилась сеть; в фоне не спрашиваем
+function onBack(f){let last=0;const go=()=>{if(document.hidden||Date.now()-last<800)return;last=Date.now();f()};
+  document.addEventListener("visibilitychange",go);addEventListener("focus",go);addEventListener("online",go);
+  addEventListener("pageshow",e=>{if(e.persisted)go()})}
+// пока палец на экране или только что выделен текст — не перерисовываем: с телефона можно выделить и скопировать
+let tHeld=false,tUp=0,selT=0;addEventListener("touchstart",()=>{tHeld=true},{passive:true});
+for(const ev of ["touchend","touchcancel"])addEventListener(ev,()=>{tHeld=false;tUp=Date.now()},{passive:true});
+document.addEventListener("selectionchange",()=>{selT=Date.now()});
+const holdDraw=()=>tHeld||Date.now()-tUp<700||(!getSelection().isCollapsed&&Date.now()-selT<60000);
+{const h0=decodeURIComponent(location.hash.slice(1));if(h0)document.getElementById("Q").value=h0}   // /done#2453 — из вкладки «Проекты»
+load();setInterval(()=>{if(!document.hidden&&!holdDraw())load()},5000);onBack(()=>{if(!holdDraw())load()});
+addEventListener("dash",e=>{if(e.detail.startsWith("/api/delivered")&&!document.hidden&&!holdDraw())load()});   // толчок «изменилось» (21.12)
+</script></body></html>

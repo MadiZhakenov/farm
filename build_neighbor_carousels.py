@@ -127,7 +127,9 @@ def main() -> int:
     ap.add_argument("--mid", action="store_true", help="весь текст посередине")
     ap.add_argument("--balanced", action="store_true", help="каждый кадр пула — поровну раз, сочетания не повторяются")
     ap.add_argument("--suffix", default="noid", help="хвост имени во flat-папке: sort_<слайд>_<номер>_<suffix>.jpg")
+    ap.add_argument("--shard", default="0/1", help="r/k — только карусели с (номер-1) % k == r (несколько процессов/машин)")
     a = ap.parse_args()
+    sr, sk = (int(x) for x in a.shard.split("/"))
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sl = a.slides
@@ -153,6 +155,10 @@ def main() -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     manifest, qa = [], []
     for i in range(1, a.n + 1):
+        if (i - 1) % sk != sr:
+            continue
+        if a.flat and all((a.flat / f"sort_{k + 1}_{i}_{a.suffix}.jpg").exists() for k in range(7)):
+            continue                                   # уже собрана (перезапуск / другая машина)
         rng = random.Random(a.seed * 1000 + i)
         pick = [pools[k][j] for k, j in enumerate(combos[(i - 1) % len(combos)])]
         d = a.out / f"{i:03d}"
@@ -194,7 +200,8 @@ def main() -> int:
         for j, q in enumerate(qa):
             sheet.paste(q.resize((tw, th)), ((j % 7) * tw, (j // 7) * th))
         sheet.save(a.out / "_qa.jpg", quality=86)
-    (a.out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    (a.out / (f"manifest_{sr}of{sk}.json" if sk > 1 else "manifest.json")).write_text(json.dumps(manifest, indent=1),
+                                                                                     encoding="utf-8")
     sys.argv = ["strip", str(a.out)] + ([str(a.flat)] if a.flat else [])
     strip_jpeg_meta.main()
     print(f"готово: {a.n} → {a.out}")

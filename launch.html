@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Очередь на вечер</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+body{background:#0d1117;color:#e6edf3;font:14px system-ui,sans-serif;margin:0;padding:24px 16px}
+.w{max-width:900px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.m{color:#8b949e;font-size:13px}
+.c{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:14px 16px;margin-top:12px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.t{font-weight:600;font-size:15px}.n{color:#8b949e;font-weight:400;margin-right:6px}
+.bar{height:8px;background:#30363d;border-radius:4px;margin:10px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:#2ea043}
+button{background:#238636;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:14px;cursor:pointer}
+button:disabled{background:#30363d;color:#8b949e;cursor:default}
+.ctl button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;padding:4px 10px;font-size:13px;margin-left:4px}
+.st{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;margin-left:8px;vertical-align:1px}
+.s-wait{background:#1f2a37;color:#79c0ff}.s-run{background:#12361f;color:#56d364}.s-done{background:#22272e;color:#8b949e}
+.s-need{background:#3b2a10;color:#e3b341}.s-skip{background:#22272e;color:#8b949e}.s-err{background:#3c1618;color:#ff7b72}
+.done{opacity:.55}.left{color:#e6edf3;font-size:13px;margin-top:4px}
+pre{margin:8px 0 0;color:#8b949e;font-size:12px;white-space:pre-wrap}a{color:#58a6ff}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+nav.tabs a{display:inline-flex;align-items:center;gap:6px;color:#c9d1d9;text-decoration:none;font-size:14px;line-height:1.2;padding:7px 12px;border:1px solid #30363d;border-radius:8px;background:#161b22}
+nav.tabs a[hidden]{display:none}nav.tabs a i{font-style:normal;font-size:15px;line-height:1}nav.tabs a span{white-space:nowrap}
+nav.tabs a:hover{border-color:#58a6ff}nav.tabs a.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+@media (max-width:600px){nav.tabs{margin-left:0;width:100%;flex-wrap:nowrap;gap:4px}
+nav.tabs a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;padding:8px 0;font-size:11.5px;letter-spacing:-.2px}
+nav.tabs a i{font-size:20px}nav.tabs a span{overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+
+@media (max-width:600px){ /* телефон: кнопки во всю ширину и под палец */
+body{padding:14px 10px}h1{font-size:18px}.c{padding:12px}
+.r>div:first-child{width:100%}#GO{width:100%;padding:13px;font-size:16px}
+.ctl{display:flex;gap:6px;width:100%}.ctl button{flex:1;margin:0;padding:10px 0;font-size:15px}
+.st{margin:4px 0 0 0}}
+</style></head><body><div class="w">
+<header class="top"><h1>⏳ Очередь на вечер</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch" class="on"><i>⏳</i><span>Очередь</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=4"></script>
+<div class="m">Проекты, которые ждут вечернего запуска. «Запустить очередь» — по одному сверху вниз: сборка на ПК + ноутбуке,
+проверка, NAS кусками, примеры. «Нужен я», «ждёт своей очереди» и «отложен» пропускаются. Порядок — стрелками.</div>
+<div class="c r"><div><div class="t">Запустить очередь</div><div class="m" id="RS">—</div></div><button id="GO">Запустить очередь</button></div>
+<div id="L"></div><pre id="TAIL"></pre></div>
+<script>
+const ST={"ждёт":"s-wait","идёт":"s-run","сдан":"s-done","остановлена":"s-err"};
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};   // снаружи: сессия кончилась
+async function post(u){return (login(await fetch(u,{method:"POST"}))).json()}
+if(location.port!=="8767")document.getElementById("out").hidden=false;
+async function load(){
+  const q=await login(await fetch("/api/queue",{cache:"no-cache"})).json(), L=document.getElementById("L");
+  const wait=q.items.filter(j=>!j.blocked&&!j.skip&&j.status!=="сдан").length;
+  document.getElementById("RS").textContent=q.running?"идёт сейчас":(wait?`к запуску: ${wait}`:"запускать нечего");
+  const go=document.getElementById("GO"); go.disabled=q.running||!wait; go.textContent=q.running?"идёт…":"Запустить очередь";
+  L.innerHTML=q.items.length?"":'<div class="c m">в очереди ничего не ждёт</div>';
+  q.items.forEach((j,i)=>{
+    const d=document.createElement("div"); d.className="c"+(j.status==="сдан"?" done":"");
+    let st=j.blocked?(j.need?"нужен я":"ждёт своей очереди"):(j.skip?"отложен":j.status), cls=j.blocked?(j.need?"s-need":"s-wait"):(j.skip?"s-skip":(ST[j.status]||(j.status.startsWith("ошибка")?"s-err":"s-wait")));
+    d.innerHTML=`<div class="r"><div><span class="t"><span class="n">${i+1}.</span><span class="tt"></span></span><span class="st ${cls}"></span></div>
+      <div class="ctl"><button data-op="up">↑</button><button data-op="down">↓</button><button data-op="skip"></button></div></div>
+      <div class="left"></div><div class="m det"></div>
+      ${j.total?`<div class="bar"><i style="width:${Math.min(100,100*j.done/j.total)}%"></i></div><div class="m">${j.done} / ${j.total} видео${j.at?" · сдан "+j.at:""}</div>`:""}
+      <div class="m need" style="color:#e3b341"></div><pre class="lk"></pre>`;
+    d.querySelector(".tt").textContent=j.title; d.querySelector(".st").textContent=st;
+    d.querySelector(".left").textContent=j.left; d.querySelector(".det").textContent=j.detail;
+    d.querySelector(".need").textContent=j.blocked?((j.need?"от тебя нужно: ":"")+j.blocked):"";
+    d.querySelector(".lk").textContent=(j.links||[]).join("\n");
+    const sk=d.querySelector('[data-op="skip"]'); sk.textContent=j.skip?"вернуть":"отложить"; sk.disabled=!!j.blocked||j.status==="сдан";
+    d.querySelectorAll(".ctl button").forEach(b=>b.onclick=async()=>{await post(`/api/queue/${b.dataset.op}/${encodeURIComponent(j.id)}`);load()});
+    L.appendChild(d);
+  });
+  if(q.delivered){const m=document.createElement("div");m.className="m";m.style.margin="10px 2px";
+    m.innerHTML=`Сданные (${q.delivered}) здесь не показываю — они во вкладке <a href="/done">✅ Сдано</a>.`;L.appendChild(m)}
+  document.getElementById("TAIL").textContent=(q.tail||[]).join("\n");
+}
+document.getElementById("GO").onclick=async()=>{const b=document.getElementById("GO");b.disabled=true;b.textContent="запускаю…";const x=await post("/api/queue/start");b.textContent=x.msg;setTimeout(load,1500)};
+
+// свежие данные: сразу, когда вернулись в приложение/на вкладку или появилась сеть; в фоне не спрашиваем
+function onBack(f){let last=0;const go=()=>{if(document.hidden||Date.now()-last<800)return;last=Date.now();f()};
+  document.addEventListener("visibilitychange",go);addEventListener("focus",go);addEventListener("online",go);
+  addEventListener("pageshow",e=>{if(e.persisted)go()})}
+// пока палец на экране или только что выделен текст — не перерисовываем: с телефона можно выделить и скопировать
+let tHeld=false,tUp=0,selT=0;addEventListener("touchstart",()=>{tHeld=true},{passive:true});
+for(const ev of ["touchend","touchcancel"])addEventListener(ev,()=>{tHeld=false;tUp=Date.now()},{passive:true});
+document.addEventListener("selectionchange",()=>{selT=Date.now()});
+const holdDraw=()=>tHeld||Date.now()-tUp<700||(!getSelection().isCollapsed&&Date.now()-selT<60000);
+load(); setInterval(()=>{if(!document.hidden&&!holdDraw())load()},3000); onBack(()=>{if(!holdDraw())load()});
+addEventListener("dash",e=>{if(e.detail.startsWith("/api/queue")&&!document.hidden&&!holdDraw())load()});   // толчок «изменилось» (21.12)
+</script></body></html>

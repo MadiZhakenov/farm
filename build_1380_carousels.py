@@ -89,7 +89,12 @@ def collage_slide(k: int, photos: list[Path], rnd: random.Random) -> tuple[Image
     im = Image.new("RGBA", (W, H))
     tw, th = W // 2, H // 2
     for j, p in enumerate(photos):
-        t = ImageOps.fit(Image.open(p).convert("RGB"), (tw, th), Image.Resampling.LANCZOS, centering=(0.5, 0.42))
+        # 19.11 (1627): лёгкий свой кадр плитки у каждой карусели — сочетания male gaze кончаются раньше 600
+        z = rnd.uniform(1.0, 1.08)
+        src_ = Image.open(p).convert("RGB")
+        src_ = ImageOps.fit(src_, (round(tw * z), round(th * z)), Image.Resampling.LANCZOS, centering=(0.5, 0.42))
+        ox, oy = rnd.randint(0, src_.width - tw), rnd.randint(0, src_.height - th)
+        t = src_.crop((ox, oy, ox + tw, oy + th))
         im.paste(t, ((j % 2) * tw, (j // 2) * th))
     lines, gap = TITLES[k], 14
     hs = [white_line(ln, 720, 50)[1][1] for ln in lines]
@@ -149,6 +154,9 @@ def plan(n: int, seed: int) -> list[dict]:
     return out
 
 
+REUSE = 2                                              # один и тот же набор плиток — не чаще 2 раз (кадры плиток разные)
+
+
 def plan_diag(n: int, seed: int) -> list[dict]:
     """v2: в каждом коллаже 2 близких кадра (B, *_B.jpg) строго по одной диагонали — плитки 1 и 4 или 2 и 3,
     на другой диагонали — 2 кадра A; 4 разных образа. Сочетания разные, фото — поровну, насколько возможно."""
@@ -160,7 +168,7 @@ def plan_diag(n: int, seed: int) -> list[dict]:
             var[look] = {"A": [f for f in fs if not f.stem.endswith("_B")], "B": [f for f in fs if f.stem.endswith("_B")]}
     girls = sorted((SL / "s3").glob("*.jpg"))
     used: Counter = Counter()
-    seen, seen_k, out = set(), {1: set(), 2: set()}, []
+    seen, seen_k, out = set(), {1: {}, 2: {}}, []
     while len(out) < n:
         best = None
         for _ in range(400):
@@ -177,7 +185,7 @@ def plan_diag(n: int, seed: int) -> list[dict]:
                 cand[k] = tiles
             cand[3] = rnd.choice(girls)
             key = tuple(f.name for f in cand[1] + cand[2]) + (cand[3].name,)
-            if key in seen or any(tuple(f.name for f in cand[k]) in seen_k[k] for k in (1, 2)):
+            if key in seen or any(seen_k[k].get(tuple(f.name for f in cand[k]), 0) >= REUSE for k in (1, 2)):
                 continue
             score = (sum(used[f] for f in cand[1] + cand[2] + [cand[3]]), rnd.random())
             if best is None or score < best[0]:
@@ -185,7 +193,8 @@ def plan_diag(n: int, seed: int) -> list[dict]:
         _, key, cand = best
         seen.add(key)
         for k in (1, 2):
-            seen_k[k].add(tuple(f.name for f in cand[k]))
+            kk = tuple(f.name for f in cand[k])
+            seen_k[k][kk] = seen_k[k].get(kk, 0) + 1
         used.update(cand[1] + cand[2] + [cand[3]])
         out.append({"tiles": {str(k): [str(f.relative_to(ROOT)) for f in cand[k]] for k in (1, 2)},
                     "s3": str(cand[3].relative_to(ROOT))})

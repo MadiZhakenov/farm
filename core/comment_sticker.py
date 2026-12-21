@@ -161,6 +161,7 @@ def render_reply_sticker(
     *,
     body_px: int = 24,
     avatar_seed: str | None = None,
+    column_px: int | None = None,
 ) -> Image.Image:
     """Плашка RGBA по размеру содержимого (с хвостиком). body_px — кегль
     вопроса в пикселях итогового кадра."""
@@ -170,7 +171,7 @@ def render_reply_sticker(
     e_body = int(round(F * EMOJI_SCALE))
     e_head = int(round(F * HEADER_SCALE * EMOJI_SCALE))
 
-    col_max = F * COLUMN_MAX
+    col_max = column_px * SS if column_px else F * COLUMN_MAX  # column_px — ширина колонки текста в пикселях кадра
     head_lines = _wrap(f"Reply to {username}'s comment", head_font, e_head, col_max)
     body_lines = _wrap(comment, body_font, e_body, col_max)
     col_w = max(

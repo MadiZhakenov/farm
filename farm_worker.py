@@ -33,7 +33,13 @@ SAFE = re.compile(r"^[A-Za-z0-9_]+\.py$")
 
 
 def say(msg: str) -> None:
-    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+    line = f"[{time.strftime('%H:%M:%S')}] {msg}"
+    print(line, flush=True)
+    try:                                                   # 09.12: лог помощника и в общей папке — главный ПК видит, что с ним
+        with open(LOGS / f"{NODE.HOST}_worker.log", "a", encoding="utf-8") as f:
+            f.write(line + chr(10))
+    except OSError:
+        pass
 
 
 def state(jid: str, **kw) -> None:
@@ -80,7 +86,14 @@ def main() -> int:
     env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", FARM_NO_TEE="1", PYTHONFAULTHANDLER="1",
                PYTHONPYCACHEPREFIX=str(Path(os.environ.get("LOCALAPPDATA", ".")) / "farm_pycache"))
     say("жду задания от главного ПК (output/_work/_farm_jobs)")
+    beat = 0.0
     while True:
+        if time.time() - beat > 60:                        # раз в минуту — «жив, вижу N заданий»
+            beat = time.time()
+            try:
+                say(f"цикл жив: заданий в папке {len(list(JOBS.glob('*.json')))}, идёт {list(running)}")
+            except OSError as e:
+                say(f"цикл жив, папка заданий не читается: {e}")
         try:
             # 1) закончились/остановлены
             for jid, procs in list(running.items()):
@@ -132,6 +145,8 @@ def main() -> int:
                 return 0
         except OSError as e:                               # сеть моргнула — не падаем
             say(f"нет доступа к общей папке: {e}")
+        except Exception as e:  # noqa: BLE001             # любая другая ошибка — в лог, цикл не умирает
+            say(f"ошибка цикла: {type(e).__name__}: {e}")
         time.sleep(3)
 
 

@@ -44,7 +44,7 @@ TEXTS = {
     5: ["giving my skincare a minute", "before going straight in", "with foundation.", "less rushing,",
         "more getting ready."],
     6: ["the little bubble step", "before makeup 🤍", "ESSENHERB Bubble Essence"],
-    7: ["the goal: feeling good", "before i even leave the house."],
+    7: ["the goal: feeling good", "before i even leave the house."],  # 23.11 клиент: без TikTok Shop / «где купить»
 }
 # предметы: файл → (кроп в долях кадра или None, белый порог для фона)
 CUT = {
@@ -155,6 +155,10 @@ def text_layer(lines: list[str], px: int, cx: int, top: int) -> Image.Image:
 
 
 def place_text(im: Image.Image, lines: list[str], px: int, cx: int, top: int, slide: int) -> tuple:
+    if UNIQ is not None and (sh := UNIQ_LEVELS[UNIQ["level"]]["shift"]):
+        cx += UNIQ["rng"].randint(-sh // 2, sh // 2)
+        top += UNIQ["rng"].randint(-sh, sh)
+    top += NUDGE.get(slide, 0)                                       # dedupe: слайд совпал с другим — текст ниже на пару px
     lay = text_layer(lines, px, cx, top)
     box = lay.getbbox()
     while box[2] - box[0] > 712 and px > 30:                         # шире рамки — мельче
@@ -190,12 +194,70 @@ def put(im: Image.Image, obj: Image.Image, cx: int, cy: int, max_side: int, rng:
 
 
 # ---------------- слайды ----------------
+# 19.11: «крупные читаемые надписи» и текст не на главном предмете: 1–2 — под лицом, 5–7 — сверху на стене
+# (на 5 — предметы на столе, на 6 — пена на ладони, на 7 — флакон); (кегль, верх блока или None — низ под лицом)
+PHOTO_TEXT = {1: (54, None), 2: (56, None), 5: (46, 96), 6: (50, 100), 7: (46, 92)}
+
+# ---------------- 1577: «уником» — копии тех же каруселей, чуть изменённые (юзер: «чтоб не мешало эстетике») ----------------
+NUDGE: dict[int, int] = {}   # слайд → сдвиг текста вниз, px (только для пересборки совпавших слайдов)
+UNIQ = None            # None — оригинал; dict(level=..., rng=Random) — копия: фото чуть наезжает/поворачивается и в цвете
+UNIQ_LEVELS = {        # всё — ДО текста (текст остаётся чётким и в безопасной рамке)
+    "min": dict(zoom=(1.012, 1.025), rot=0.0, bri=0.015, con=0.02, sat=0.03, warm=1.5, grain=0.8, shift=0, q=(92, 95)),
+    "max": dict(zoom=(1.035, 1.06), rot=0.45, bri=0.035, con=0.05, sat=0.06, warm=3.0, grain=1.5, shift=12, q=(89, 93)),
+}
+
+
+def uniq_photo(im: Image.Image) -> Image.Image:
+    """Фото (RGB) → то же фото с лёгким наездом/сдвигом/поворотом и чуть другим цветом; размер прежний."""
+    if UNIQ is None:
+        return im
+    p, r = UNIQ_LEVELS[UNIQ["level"]], UNIQ["rng"]
+    w, h = im.size
+    th = np.radians(r.uniform(-p["rot"], p["rot"])) if p["rot"] else 0.0
+    if th:
+        im = im.rotate(np.degrees(th), Image.Resampling.BICUBIC)
+    z = r.uniform(*p["zoom"])
+    need = np.cos(abs(th)) + np.sin(abs(th)) * max(w / h, h / w)       # наезд, закрывающий углы поворота
+    free = max(0.0, 1 - (need - 1) / (z - 1))
+    cw, ch = w / z, h / z
+    cx = w / 2 + r.uniform(-1, 1) * (w - cw) / 2 * free
+    cy = h / 2 + r.uniform(-1, 1) * (h - ch) / 2 * free
+    im = im.resize((w, h), Image.Resampling.LANCZOS, box=(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2))
+    a = np.asarray(im, np.float32)
+    lum = a @ np.array([0.299, 0.587, 0.114], np.float32)
+    a = lum[..., None] + (a - lum[..., None]) * (1 + r.uniform(-p["sat"], p["sat"]))
+    a = (a - 128) * (1 + r.uniform(-p["con"], p["con"])) + 128
+    a = a * (1 + r.uniform(-p["bri"], p["bri"]))
+    wm = r.uniform(-p["warm"], p["warm"])
+    a[..., 0] += wm
+    a[..., 2] -= wm
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB")
+
+
+def uniq_save(im: Image.Image, dest: Path) -> None:
+    """Слайд → JPEG: у копий лёгкое зерно и своё качество сжатия; запись через временный файл (общая папка)."""
+    q = 94
+    im = im.convert("RGB")
+    if UNIQ is not None:
+        p, r = UNIQ_LEVELS[UNIQ["level"]], UNIQ["rng"]
+        a = np.asarray(im, np.float32)
+        a = a + np.random.default_rng(r.randrange(10 ** 9)).normal(0, p["grain"], a.shape[:2] + (1,))
+        im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB")
+        q = r.randint(*p["q"])
+    tmp = dest.with_name(dest.stem + ".part.jpg")
+    im.save(tmp, quality=q)
+    tmp.replace(dest)
+
+
 def photo_slide(path: Path, slide: int, rng: random.Random) -> Image.Image:
-    im = ImageOps.fit(ImageOps.exif_transpose(Image.open(path)).convert("RGB"), (W, H), Image.Resampling.LANCZOS,
-                      centering=(0.5, 0.4)).convert("RGBA")
+    im = ImageOps.fit(uniq_photo(ImageOps.exif_transpose(Image.open(path)).convert("RGB")), (W, H),
+                      Image.Resampling.LANCZOS, centering=(0.5, 0.4)).convert("RGBA")
     lines = TEXTS[slide]
-    px = 40
-    top = rng.randint(930, 990) - (len(lines) - 1) * 24
+    px, top = PHOTO_TEXT.get(slide, (46, None))
+    if top is None:                                                  # под лицом, нижняя треть рамки
+        top = rng.randint(960, 1000) - (len(lines) - 1) * round(px * 1.25)
+    else:
+        top += rng.randint(-6, 10)
     place_text(im, lines, px, W // 2 + rng.randint(-10, 10), top, slide)
     return im
 
@@ -232,8 +294,9 @@ def collage(slide: int, rng: random.Random, cut: dict) -> Image.Image:
 PINS = D / "pins"
 # живые фото (Pinterest/Pexels/Unsplash, без ИИ-рендеров и водяных знаков): слайд → места → варианты (файл, центр кропа y)
 POOLS = {
-    3: {"a": [("brush_mc.jpg", 0.5)], "b": [("towel_b1.jpg", 0.5)]},
-    4: {"a": [("bun_0b.jpg", 0.25)], "b": [("comb_pexels.jpg", 0.5)], "c": [("ear_ee.jpg", 0.55)]},
+    3: {"a": [("brush_mc.jpg", 0.5)], "b": [("towel_b1.jpg", 0.5), ("towel_e8.jpg", 0.6)]},
+    4: {"a": [("bun_0b.jpg", 0.25), ("bun_1d.jpg", 0.3)], "b": [("comb_pexels.jpg", 0.5), ("comb_f6.jpg", 0.5)],
+        "c": [("ear_ee.jpg", 0.55), ("ear_2c.jpg", 0.45), ("ear_3e.jpg", 0.5)]},
     5: {"a": [("mirror_px4.jpg", 0.35)], "b": [("sponge_px1.jpg", 0.55)], "c": [("hg_px1.jpg", 0.5)]},
 }
 
@@ -242,6 +305,9 @@ def soft_bg(rng: random.Random) -> Image.Image:
     """Мягкий фон без полос: розовато-кремовый сверху → тёплый бежевый снизу, лёгкое зерно бумаги."""
     top = np.array([247, 226, 226]) + np.array([rng.uniform(-4, 4) for _ in range(3)])
     bot = np.array([241, 232, 220]) + np.array([rng.uniform(-4, 4) for _ in range(3)])
+    if UNIQ is not None:                                 # свой генератор копии — выбор карусели не сдвигается
+        wm = UNIQ["rng"].uniform(-1, 1) * UNIQ_LEVELS[UNIQ["level"]]["warm"]
+        top, bot = top + np.array([wm, 0, -wm]), bot + np.array([wm, 0, -wm])
     y = np.linspace(0, 1, H)[:, None, None]
     img = np.repeat(top + (bot - top) * y, W, axis=1)
     img = img + np.random.default_rng(rng.randrange(10 ** 9)).normal(0, 1.4, (H, W, 1))
@@ -251,8 +317,8 @@ def soft_bg(rng: random.Random) -> Image.Image:
 def framed(path: Path, size: tuple[int, int], cy: float = 0.45, border: int = 14, radius: int = 22) -> Image.Image:
     """Фото в белой рамке со скруглёнными углами (как распечатанная карточка в мудборде)."""
     iw, ih = size[0] - 2 * border, size[1] - 2 * border
-    im = ImageOps.fit(ImageOps.exif_transpose(Image.open(path)).convert("RGB"), (iw, ih), Image.Resampling.LANCZOS,
-                      centering=(0.5, cy))
+    im = ImageOps.fit(uniq_photo(ImageOps.exif_transpose(Image.open(path)).convert("RGB")), (iw, ih),
+                      Image.Resampling.LANCZOS, centering=(0.5, cy))
     out = Image.new("RGBA", size, (0, 0, 0, 0))
     m = Image.new("L", size, 0)
     ImageDraw.Draw(m).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius, fill=255)
@@ -272,12 +338,12 @@ def collage_photo(slide: int, rng: random.Random, cut: dict) -> Image.Image:
     if slide == 3:                       # кисти сверху (широкая), полотенца снизу, текст в полосе между
         put(im, f("a", (700, 520)), j(450), j(350), 700, rng, rot=3)
         put(im, f("b", (520, 440)), j(600), j(1110), 520, rng, rot=3)
-        place_text(im, lines, 46, j(540, 10), j(690, 8), slide)
+        place_text(im, lines, 52, j(540, 10), j(690, 8), slide)
     elif slide == 4:                     # пучок + расчёска сверху, ухо с серьгами снизу
         put(im, f("a", (470, 640)), j(320), j(410), 640, rng, rot=3)
         put(im, f("b", (400, 560)), j(790), j(360), 560, rng, rot=3)
         put(im, f("c", (520, 420)), j(560), 1175 + rng.randint(-10, 10), 520, rng, rot=3)
-        place_text(im, lines, 46, j(540, 10), 745 + rng.randint(-6, 4), slide)
+        place_text(im, lines, 52, j(540, 10), 745 + rng.randint(-6, 4), slide)
     elif slide == 5:                     # зеркало крупно слева, спонж и песочные часы справа столбиком, текст внизу
         put(im, f("a", (500, 660)), j(320, 12), 420 + rng.randint(-10, 10), 660, rng, rot=3)
         put(im, f("b", (330, 400)), j(800, 12), 285 + rng.randint(-8, 8), 400, rng, rot=4)
@@ -291,7 +357,14 @@ def collage_photo(slide: int, rng: random.Random, cut: dict) -> Image.Image:
     return im
 
 
-def photo_of(name: str, fallback: str) -> Path:
+POOL_DIR = D / "photo_pool"          # 19.11: серии (burst) кадров Flow от юзера — photo_pool/<s1_before|…>/*.jpg
+
+
+def photo_of(name: str, fallback: str, rng: random.Random | None = None) -> Path:
+    """Кадр слайда: случайный вариант серии из photo_pool/<имя>/, иначе photos/<имя>, иначе заглушка."""
+    pool = sorted((POOL_DIR / Path(name).stem).glob("*.jpg")) if rng is not None else []
+    if pool:
+        return rng.choice(pool)
     p = PHOTOS / name
     return p if p.exists() else PLACE / fallback
 
@@ -307,13 +380,13 @@ def carousel(rng: random.Random, cut_all: dict) -> list[Image.Image]:
     """Юзер 17.11: «надо генерить в основном — коллаж лишь на определённые»: 1, 2, 5, 6, 7 — кадры Flow во весь слайд,
     3 и 4 — коллажи (в ТЗ так и написано «Коллаж»). Пока кадров Flow нет — заглушки."""
     cut = {k: rng.choice(v) for k, v in cut_all.items()}
-    s1 = photo_slide(photo_of("s1_before.jpg", "s1_before.jpg"), 1, rng)
-    s2 = photo_slide(photo_of("s2_after.jpg", "s2_after.jpg"), 2, rng)
+    s1 = photo_slide(photo_of("s1_before.jpg", "s1_before.jpg", rng), 1, rng)
+    s2 = photo_slide(photo_of("s2_after.jpg", "s2_after.jpg", rng), 2, rng)
     make = collage_photo if STYLE == "photo" else collage
     s3, s4 = make(3, rng, cut), make(4, rng, cut)
-    s5p = PHOTOS / "s5_vanity.jpg"
+    s5p = photo_of("s5_vanity.jpg", "s5_vanity.jpg", rng)
     s5 = photo_slide(s5p if s5p.exists() else PINS / "mirror_px4.jpg", 5, rng)
-    s6p = PHOTOS / "s6_bubbles.jpg"
+    s6p = photo_of("s6_bubbles.jpg", "s6_bubbles.jpg", rng)
     if s6p.exists():
         s6 = photo_slide(s6p, 6, rng)
     else:                                                # заглушка: пена + наш флакон поверх
@@ -321,7 +394,7 @@ def carousel(rng: random.Random, cut_all: dict) -> list[Image.Image]:
                           centering=(0.6, 0.5)).convert("RGBA")
         put(s6, cut["bottle"], 300, 520, 700, rng, rot=0)
         place_text(s6, TEXTS[6], 40, W // 2, 960, 6)
-    s7p = PHOTOS / "s7_final.jpg"
+    s7p = photo_of("s7_final.jpg", "s7_final.jpg", rng)
     if s7p.exists():
         s7 = photo_slide(s7p, 7, rng)
     else:
@@ -333,6 +406,52 @@ def carousel(rng: random.Random, cut_all: dict) -> list[Image.Image]:
 STYLE = "photo"                                          # photo — фото-коллаж (по умолчанию), cut — вырезки как в рефе
 
 
+LEVELS = ("orig", "uniq_min", "uniq_max")
+
+
+def out_dirs(n: int, ident: str) -> dict[str, Path]:
+    return {lv: ROOT / "output" / f"essenherb_{ident}_{lv}_{n}" for lv in LEVELS}
+
+
+def render_one(n: int, seed: int, ident: str, total: int, cut_all: dict) -> None:
+    """Карусель n во всех трёх видах: один и тот же выбор (rng карусели), копии — своим генератором."""
+    global UNIQ
+    for lv, d in out_dirs(total, ident).items():
+        d.mkdir(parents=True, exist_ok=True)
+        UNIQ = None if lv == "orig" else dict(level=lv.split("_")[1], rng=random.Random(f"{seed}-{n}-{lv}"))
+        slides = carousel(random.Random(seed * 1000 + n), cut_all)
+        for k, im in enumerate(slides, 1):
+            uniq_save(im, d / f"sort_{k}_{n}_{ident}.jpg")
+    UNIQ = None
+
+
+def batch_worker(total: int, seed: int, ident: str, reverse: bool) -> int:
+    """Очередь заявок (core.farm_node.Claims): ПК и ноутбук берут карусели по одной, пока не кончатся."""
+    from core.farm_node import Claims, Progress
+    cl = Claims(WORK / "claims" / f"{ident}_{total}_{seed}")
+    prog = Progress("build_essenherb.py")
+    cut_all = {k: [cutout(ITEMS / f, c, *rest) for f, c, *rest in v] for k, v in CUT.items()}
+    order = range(total, 0, -1) if reverse else range(1, total + 1)
+    made = 0
+    for n in order:
+        if not cl.take(f"c{n}"):
+            continue
+        try:
+            render_one(n, seed, ident, total, cut_all)
+        except BaseException:
+            cl.drop(f"c{n}")
+            raise
+        cl.done(f"c{n}")
+        made += 1
+        prog(f"ESSENHERB {ident}: карусели (оригинал + 2 уником)", len(list(cl.d.glob("*.done"))), total)
+    prog.close()
+    return made
+
+
+def _bw(args):
+    return batch_worker(*args)
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -340,9 +459,72 @@ def main() -> int:
     ap.add_argument("--test", type=int, default=3)
     ap.add_argument("--seed", type=int, default=1711)
     ap.add_argument("--style", choices=("photo", "cut"), default="photo")
+    ap.add_argument("--batch", type=int, default=0, help="партия: N каруселей × (оригинал, уником min, уником max)")
+    ap.add_argument("--id", default="1577")
+    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--reverse", action="store_true", help="брать карусели с конца (ноутбук)")
+    ap.add_argument("--compare", type=int, default=0, help="лист: карусель N — оригинал / min / max")
+    ap.add_argument("--dedupe", type=int, default=0, help="партия N: слайды-дубли (md5) пересобрать со сдвигом текста")
     a = ap.parse_args()
-    global STYLE
+    global STYLE, UNIQ
     STYLE = a.style
+    if a.compare:
+        cut_all = {k: [cutout(ITEMS / f, c, *rest) for f, c, *rest in v] for k, v in CUT.items()}
+        tmp = WORK / "compare"
+        rows = []
+        for lv in LEVELS:
+            UNIQ = None if lv == "orig" else dict(level=lv.split("_")[1], rng=random.Random(f"{a.seed}-{a.compare}-{lv}"))
+            rows.append(carousel(random.Random(a.seed * 1000 + a.compare), cut_all))
+        UNIQ = None
+        S = Image.new("RGB", (360 * 7, 480 * 3), "white")
+        for r, slides in enumerate(rows):
+            for k, im in enumerate(slides):
+                S.paste(im.convert("RGB").resize((360, 480), Image.Resampling.LANCZOS), (360 * k, 480 * r))
+        tmp.mkdir(parents=True, exist_ok=True)
+        S.save(tmp / f"compare_{a.compare}.jpg", quality=90)
+        print(tmp / f"compare_{a.compare}.jpg")
+        return 0
+    if a.dedupe:
+        import hashlib
+        from collections import defaultdict
+        cut_all = {k: [cutout(ITEMS / f, c, *rest) for f, c, *rest in v] for k, v in CUT.items()}
+        for lv, d in out_dirs(a.dedupe, a.id).items():
+            from strip_jpeg_meta import strip                                 # сравнивать как после очистки метаданных
+            md5 = lambda f: hashlib.md5(strip(f.read_bytes())).hexdigest()    # noqa: E731
+            g = defaultdict(list)
+            for f in d.glob("*.jpg"):
+                g[md5(f)].append(f)
+            seen = set(g)
+            redo = [f for v in g.values() for f in sorted(v, key=lambda f: int(f.name.split("_")[2]))[1:]]
+            for f in redo:
+                k, n = int(f.name.split("_")[1]), int(f.name.split("_")[2])
+                for dy in (2, 4, 6, 8, 10, 12, 14, 16):
+                    NUDGE.clear()
+                    NUDGE[k] = dy
+                    UNIQ = None if lv == "orig" else dict(level=lv.split("_")[1], rng=random.Random(f"{a.seed}-{n}-{lv}"))
+                    im = carousel(random.Random(a.seed * 1000 + n), cut_all)[k - 1]
+                    tmp = f.with_name("dd.jpg")
+                    uniq_save(im, tmp)
+                    if (h := md5(tmp)) not in seen:
+                        tmp.replace(f)
+                        seen.add(h)
+                        break
+                    tmp.unlink()
+                else:
+                    print("не вышло:", f.name)
+            NUDGE.clear()
+            UNIQ = None
+            print(f"{d.name}: пересобрано {len(redo)}")
+        return 0
+    if a.batch:
+        if a.jobs > 1:
+            from multiprocessing import Pool
+            with Pool(a.jobs) as pool:
+                made = sum(pool.map(_bw, [(a.batch, a.seed, a.id, a.reverse)] * a.jobs))
+        else:
+            made = batch_worker(a.batch, a.seed, a.id, a.reverse)
+        print(f"эта машина собрала {made}; папки: " + ", ".join(str(d) for d in out_dirs(a.batch, a.id).values()))
+        return 0
     out = WORK / "test"
     out.mkdir(parents=True, exist_ok=True)
     cut_all = {k: [cutout(ITEMS / f, c, *rest) for f, c, *rest in v] for k, v in CUT.items()}

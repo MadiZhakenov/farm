@@ -364,7 +364,7 @@ def plan(name: str, sc: dict, rng: random.Random) -> dict:
         sc = dict(sc, promo_after=pick[1] + 0.02)
     promo_t = out_t(sc["promo_after"]) + 0.05
     promo_f = round(promo_t * FPS)
-    promo_n = round(1.3 * FPS)
+    promo_n = 0                                              # 18.11 клиент: «промик не делать паузу, по ходу ролика»
     shift = lambda t: t + (promo_n / FPS if t >= promo_t else 0.0)  # noqa: E731
     subs = []
     for a, b, txt in chunks_of(words):
@@ -395,7 +395,40 @@ def probe_len(p: Path) -> float:
 
 
 # ---------------- звук ----------------
+AUDIO_CACHE = WORK / "src_audio_48k_f32.raw"            # 18.11: звук исходника один раз — куски из памяти
+_SRC_A = None
+_SMALL: dict = {}
+
+
+def _src_audio():
+    """Звук 19-минутного исходника (f32le 48 кГц стерео) в памяти через memmap: каждый кусок ffmpeg заново открывал
+    файл 1,4 ГБ и разбирал индекс — 10–20 запусков на ролик, ~9 ядер всей партии (замер 18.11)."""
+    global _SRC_A
+    if _SRC_A is None:
+        if not AUDIO_CACHE.exists():
+            tmp = AUDIO_CACHE.with_suffix(".tmp")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(SRC), "-vn", "-ac", "2", "-ar", str(SR), "-f", "f32le",
+                            str(tmp)], check=True)
+            tmp.replace(AUDIO_CACHE)
+        _SRC_A = np.memmap(AUDIO_CACHE, np.float32, "r").reshape(-1, 2)
+    return _SRC_A
+
+
 def load_audio(path: Path, t0: float = 0.0, dur: float | None = None, af: str | None = None) -> np.ndarray:
+    if Path(path) == SRC and not af and __import__("os").environ.get("MR_ACACHE") == "1":
+        a = _src_audio()
+        i0 = max(0, round(t0 * SR))
+        i1 = len(a) if dur is None else min(len(a), i0 + round(dur * SR))
+        return np.array(a[i0:i1], np.float32)
+    if not af and dur is None and t0 == 0.0 and Path(path) != SRC:   # короткие файлы (смешки, whoosh, pop) — один раз
+        k = str(path)
+        if k not in _SMALL:
+            _SMALL[k] = load_audio.__wrapped__(path) if hasattr(load_audio, "__wrapped__") else _ffload(path, 0.0, None, None)
+        return _SMALL[k].copy()
+    return _ffload(path, t0, dur, af)
+
+
+def _ffload(path: Path, t0: float, dur: float | None, af: str | None) -> np.ndarray:
     cmd = ["ffmpeg", "-v", "error", "-ss", f"{t0:.4f}", "-i", str(path)] + (["-t", f"{dur:.4f}"] if dur else [])
     cmd += (["-af", af] if af else []) + ["-vn", "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"]
     return np.frombuffer(subprocess.run(cmd, capture_output=True).stdout, np.float32).reshape(-1, 2).copy()
@@ -622,7 +655,7 @@ def build_audio(pp: dict, out_wav: Path, rng: random.Random) -> None:
     wh = load_audio(SFX / "whoosh" / rng.choice(["swing_487667.mp3", "simple_382724.mp3"]))[: SR]
     pop = load_audio(SFX / "pop" / rng.choice(["pop_402323.mp3", "minimal_467466.mp3"]))[: SR // 2]
     a0 = max(0, pa - len(wh) // 3)
-    mix[a0:a0 + len(wh)] += wh[: len(mix) - a0] * 0.5
+    mix[a0:a0 + len(wh)] += wh[: len(mix) - a0] * (0.5 if pn else 0.3)
     mix[pa + SR // 10:pa + SR // 10 + len(pop)] += pop[: max(0, len(mix) - pa - SR // 10)] * 0.6
     mix = mix[:n_total]
     mix = (np.tanh(mix * 1.1) / np.tanh(1.1)).astype(np.float32)   # мягкий лимитер; float32 — иначе в ffmpeg шум
@@ -632,20 +665,55 @@ def build_audio(pp: dict, out_wav: Path, rng: random.Random) -> None:
 
 
 # ---------------- картинки ----------------
+PROMO_D = 1.8                                            # плашка промокода поверх идущего ролика, с
+PROMO_BOX = ((W - 640) // 2, 760, (W + 640) // 2, 760 + 300)
+
+
 def promo_png(dest: Path) -> None:
-    """Перебивка: затемнение кадра + фиолетовая плашка «ПРОМОКОД / OTDUSHI / в описании ↓» по центру зоны."""
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 120))
+    """18.11 клиент: «не фиолетовым, жёлтым/оранжевым, чтобы не стрёмно было», без паузы и без затемнения кадра:
+    жёлто-оранжевая плашка «ПРОМОКОД / OTDUSHI / в описании ↓» с мягкой тенью поверх идущего ролика."""
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    x0, y0, x1, y1 = PROMO_BOX
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((x0 + 6, y0 + 12, x1 + 6, y1 + 12), radius=44, fill=(0, 0, 0, 110))
+    from PIL import ImageFilter
+    img = Image.alpha_composite(img, sh.filter(ImageFilter.GaussianBlur(14)))
+    # вертикальный градиент: тёплый жёлтый → оранжевый
+    g = np.linspace(0, 1, y1 - y0, dtype=np.float32)[:, None]
+    top_c, bot_c = np.array([255, 214, 10], np.float32), np.array([255, 140, 0], np.float32)
+    col = (top_c * (1 - g) + bot_c * g)[:, None, :].repeat(x1 - x0, 1)
+    plate = Image.fromarray(np.dstack([col, np.full(col.shape[:2], 255, np.float32)]).astype(np.uint8), "RGBA")
+    m = Image.new("L", plate.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, plate.width - 1, plate.height - 1), radius=44, fill=255)
+    img.paste(plate, (x0, y0), m)
     d = ImageDraw.Draw(img)
-    bw, bh = 780, 400
-    x0, y0 = (W - bw) // 2, 720
-    d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), radius=48, fill=(124, 58, 237, 245), outline=(255, 255, 255, 255),
-                        width=6)
-    d.text((W / 2, y0 + 92), "ПРОМОКОД", font=font(62, FONT_B), anchor="ms", fill=(255, 255, 255, 230))
-    d.text((W / 2, y0 + 235), "OTDUSHI", font=font(150), anchor="ms", fill=(255, 221, 0, 255),
-           stroke_width=6, stroke_fill=(40, 10, 90, 255))
-    d.text((W / 2, y0 + 340), "в описании ↓", font=font(64, FONT_B), anchor="ms", fill=(255, 255, 255, 255))
-    assert not check_box(W, H, (x0, y0, x0 + bw, y0 + bh)), check_box(W, H, (x0, y0, x0 + bw, y0 + bh))
+    d.rounded_rectangle((x0, y0, x1, y1), radius=44, outline=(255, 255, 255, 255), width=5)
+    d.text((W / 2, y0 + 78), "ПРОМОКОД", font=font(54, FONT_B), anchor="ms", fill=(70, 30, 0, 255))
+    d.text((W / 2, y0 + 205), "OTDUSHI", font=font(126), anchor="ms", fill=(255, 255, 255, 255),
+           stroke_width=6, stroke_fill=(120, 45, 0, 255))
+    d.text((W / 2, y0 + 268), "в описании ↓", font=font(50, FONT_B), anchor="ms", fill=(70, 30, 0, 255))
+    assert not check_box(W, H, PROMO_BOX), check_box(W, H, PROMO_BOX)
     img.save(dest)
+
+
+def hook_png(lines: list[str], px: int = 60, top: int = 220) -> Image.Image:
+    """18.11 клиент: «верхний текст меньше и белой плашкой» — тёмный текст на белой скруглённой плашке."""
+    max_w = 720                                          # + поля плашки 2×34 ≤ безопасная ширина 800
+    while px > 44 and max(font(px).getlength(ln) for ln in lines) > max_w:
+        px -= 2
+    f = font(px)
+    lines = wrap(lines, f, max_w)
+    asc, desc = f.getmetrics()
+    adv = round(px * 1.18)
+    tw = max(f.getlength(ln) for ln in lines)
+    padx, pady = 34, 22
+    box = (round((W - tw) / 2 - padx), top, round((W + tw) / 2 + padx), top + adv * (len(lines) - 1) + asc + desc + 2 * pady)
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle(box, radius=26, fill=(255, 255, 255, 250))
+    for i, ln in enumerate(lines):
+        d.text((W / 2, top + pady + i * adv + asc), ln, font=f, anchor="ms", fill=(18, 18, 18, 255))
+    return img
 
 
 def top_shade(img: Image.Image, y1: int) -> Image.Image:
@@ -672,9 +740,8 @@ def crop_layer(png: Path) -> tuple[Path, int, int]:
 def layers(pp: dict, hook: str, keep: Path) -> list[tuple[Path, float, float]]:
     """PNG-слои с временем показа: хук весь ролик, субтитры снизу, фраза кента жёлтым, плашка промокода."""
     out = []
-    hk = text_png(HOOK_LINES.get(hook, [hook]), 96, 226, min_px=80)
+    hk = hook_png(HOOK_LINES.get(hook, [hook]))
     assert not check_box(W, H, hk.getbbox()), ("хук вне зоны", check_box(W, H, hk.getbbox()))
-    hk = top_shade(hk, min(H, hk.getbbox()[3] + 160))
     hk.save(keep / "hook.png")
     out.append((keep / "hook.png", 0.0, pp["total"]))
     ai_file, ai_t, ai_len = pp["ai"]
@@ -686,7 +753,7 @@ def layers(pp: dict, hook: str, keep: Path) -> list[tuple[Path, float, float]]:
             if b - a < 0.15:
                 continue
         p0, p1 = pp["promo_f"] / FPS, (pp["promo_f"] + pp["promo_n"]) / FPS
-        if a < p1 and b > p0:                                 # на стоп-кадре промокода субтитров нет
+        if pp["promo_n"] and a < p1 and b > p0:               # (старые: на стоп-кадре промокода субтитров нет)
             if a < p0:
                 b = p0
             else:
@@ -715,12 +782,61 @@ def layers(pp: dict, hook: str, keep: Path) -> list[tuple[Path, float, float]]:
     im.save(keep / "ai.png")
     out.append((keep / "ai.png", ai_t, ai_t + ai_len + 0.3))
     promo_png(keep / "promo.png")
-    out.append((keep / "promo.png", pp["promo_f"] / FPS, (pp["promo_f"] + pp["promo_n"]) / FPS))
+    out.append((keep / "promo.png", pp["promo_f"] / FPS, pp["promo_f"] / FPS + (pp["promo_n"] / FPS or PROMO_D)))
     return out
 
 
 # ---------------- сборка ----------------
 TOP_UI = 0.105                                          # задание игры («Сруби 3 дерева…») — верхние 10.5 % кадра
+
+
+import functools  # noqa: E402
+G.probe = functools.lru_cache(maxsize=64)(G.probe)       # 18.11: ffprobe на каждый вход сборки/сверки — один раз на файл
+PROXY = WORK / "proxy"                                   # 18.11: копии сцен (область всех вариантов) — распаковка ×3 быстрее
+
+
+def proxy_of(name: str):
+    """(файл, первый кадр сетки 30 к/с исходника, x, y) копии сцены или None (MR_PROXY=1)."""
+    if __import__("os").environ.get("MR_PROXY") != "1":
+        return None
+    js = PROXY / "_proxy.json"
+    if not js.exists():
+        return None
+    d = json.loads(js.read_text(encoding="utf-8")).get(name)
+    return (PROXY / f"{name}.mp4", d[0], d[1], d[2]) if d else None
+
+
+def make_proxies() -> None:
+    """Одна распаковка исходника на сцену: обрезка по объединению окон всех вариантов (планы batch/meta), тот же
+    приём, что в сборке (-ss по сетке 30 к/с + fps=30), почти без потерь, опорный кадр каждые 10 кадров."""
+    from collections import defaultdict
+    U = defaultdict(lambda: [10 ** 9, 10 ** 9, 0, 0, 10 ** 9, 0])
+    for js in (WORK / "batch" / "meta").glob("matryoshka_*_1.mp4.json"):
+        v = json.loads(js.read_text(encoding="utf-8"))
+        pp = v["pp"]
+        x, y, cw, ch = window_m(v["cx"], v["zoom"])
+        f0 = max(0, round(pp["pcs"][0]["a"] * FPS) - 15)
+        f1 = round(pp["pcs"][-1]["a"] * FPS) + pp["pcs"][-1]["n"] + 40
+        u = U[pp["name"]]
+        u[:] = [min(u[0], x), min(u[1], y), max(u[2], x + cw), max(u[3], y + ch), min(u[4], f0), max(u[5], f1)]
+    PROXY.mkdir(parents=True, exist_ok=True)
+    out = {}
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(kv):
+        name, (x0, y0, x1, y1, fa, fb) = kv
+        x0, y0 = x0 // 2 * 2, y0 // 2 * 2
+        w, h = (x1 - x0 + 1) // 2 * 2, (y1 - y0 + 1) // 2 * 2
+        dest = PROXY / f"{name}.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{fa / FPS:.4f}", "-t", f"{(fb - fa) / FPS:.4f}",
+                        *G.gpu_input(SRC, crop=(x0, y0, w, h)), "-vf", f"fps={FPS}", "-an", "-c:v", "h264_nvenc",
+                        "-preset", "p5", "-rc", "vbr", "-cq", "12", "-g", "10", "-bf", "0", str(dest)], check=True)
+        return name, [fa, x0, y0, w, h]
+    with ThreadPoolExecutor(3) as ex:
+        for name, d in ex.map(one, U.items()):
+            out[name] = d
+            print("копия", name, d, flush=True)
+    (PROXY / "_proxy.json").write_text(json.dumps(out), encoding="utf-8")
 
 
 def window_m(cx: float, zoom: float) -> tuple[int, int, int, int]:
@@ -754,17 +870,22 @@ def render(pp: dict, hook: str, dest: Path, keep: Path, cx: float = 0.5, zoom: f
         odd, even = even, []
     dur = (rel[-1][1] + 20) / FPS
     cpu_dec = __import__("os").environ.get("MR_CPUDEC") == "1"
+    px_ = proxy_of(pp["name"])
+    src_, ox_, oy_, ss_ = SRC, 0, 0, f"{t0:.4f}"
+    if px_ and not cpu_dec:                                  # копия сцены: кадр f0 исходника = кадр f0 − fa копии
+        src_, ox_, oy_ = px_[0], px_[2], px_[3]
+        ss_ = f"{(f0 - px_[1]) / FPS - 0.0002:.4f}"
     if cpu_dec:                                              # распаковка процессором (проверка: cuvid и кадры записи)
         inp = ["-ss", f"{t0:.4f}", "-t", f"{dur:.4f}", "-i", str(SRC)]
     else:
-        inp = ["-ss", f"{t0:.4f}", "-t", f"{dur:.4f}", *G.gpu_input(SRC, crop=(x, y, cw, ch), resize=(W, H))]
+        inp = ["-ss", ss_, "-t", f"{dur:.4f}", *G.gpu_input(src_, crop=(x - ox_, y - oy_, cw, ch), resize=(W, H))]
     zc_w, zc_h = G._even(W / zoom2), G._even(H / zoom2)
     pre_f = f"crop={cw}:{ch}:{x}:{y},scale={W}:{H}:flags=bicubic," if cpu_dec else ""
     n_in = 1
-    if even and not cpu_dec:                                 # 18.11 скорость: «наезд» — окно поменьше прямо в распаковщике
+    if even and not cpu_dec and __import__("os").environ.get("MR_ONEDEC") != "1":   # «наезд» — вторая распаковка
         zy = int((H - zc_h) * 0.45) // 2 * 2
-        pr = (x + (W - zc_w) / 2 * cw / W, y + zy * ch / H, zc_w * cw / W, zc_h * ch / H)
-        inp += ["-ss", f"{t0:.4f}", "-t", f"{dur:.4f}", *G.gpu_input(SRC, crop=pr, resize=(W, H))]
+        pr = (x - ox_ + (W - zc_w) / 2 * cw / W, y - oy_ + zy * ch / H, zc_w * cw / W, zc_h * ch / H)
+        inp += ["-ss", ss_, "-t", f"{dur:.4f}", *G.gpu_input(src_, crop=pr, resize=(W, H))]
         n_in = 2
         fc = [f"[0:v]fps={FPS},select='{sel(odd)}'[p1]",
               f"[1:v]fps={FPS},select='{sel(even)}',setsar=1[p2]", "[p1][p2]interleave=nb_inputs=2[vi]"]
@@ -791,8 +912,11 @@ def render(pp: dict, hook: str, dest: Path, keep: Path, cx: float = 0.5, zoom: f
         cur = nxt
     fc.append(f"[{cur}]format=yuv420p[v]")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["ffmpeg", "-v", "error", "-y", *inp, "-i", str(keep / "a.wav"), *inputs, "-filter_complex", ";".join(fc),
-           "-map", "[v]", "-map", f"{n_in}:a", "-frames:v", str(pp["nf"]), *G.NVENC, "-c:a", "aac", "-b:a", "160k",
+    ft = __import__("os").environ.get("MR_FTHREADS")       # 18.11: 10 сборок × потоки на все ядра — толкотня, 99 % процессора
+    cmd = ["ffmpeg", "-v", "error", "-y", *(["-filter_complex_threads", ft, "-threads", ft] if ft else []), *inp,
+           "-i", str(keep / "a.wav"), *inputs, "-filter_complex", ";".join(fc),
+           "-map", "[v]", "-map", f"{n_in}:a", "-frames:v", str(pp["nf"]),
+           *[__import__("os").environ.get("MR_PRESET", a_) if a_ == "p5" else a_ for a_ in G.NVENC],   # 18.11: кодер — узкое место "-c:a", "aac", "-b:a", "160k",
            *G.CLEAN, str(dest)]
     from core.gpu_slots import gpu_slot
     with gpu_slot():
@@ -846,7 +970,28 @@ def frame_check_m(v: dict, G_: np.ndarray, keep: Path, margin: float = 1.2, junk
     span = round(pp["pcs"][-1]["a"] * FPS) + pp["pcs"][-1]["n"] - f0 + 20
     from core.gpu_slots import gpu_slot
     reads = {}
-    for punch in (False, True):
+    px_ = proxy_of(pp["name"])
+    src_, ox_, oy_, ss_ = SRC, 0, 0, f"{f0 / FPS:.4f}"
+    if px_:
+        src_, ox_, oy_ = px_[0], px_[2], px_[3]
+        ss_ = f"{(f0 - px_[1]) / FPS - 0.0002:.4f}"
+    if __import__("os").environ.get("MR_ONEDEC") == "1" or px_:   # одна распаковка окна в 1/4 на обе полосы
+        import cv2
+        qw, qh = W // 4, H // 4
+        with gpu_slot():
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", ss_, "-t", f"{span / FPS:.4f}",
+                                  *G.gpu_input(src_, crop=(x - ox_, y - oy_, cw, ch), resize=(qw, qh)),
+                                  "-vf", f"fps={FPS},format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+        q = np.frombuffer(raw, np.uint8).reshape(-1, qh, qw).astype(np.float32)
+        for punch in (False, True):
+            if punch:
+                X0, X1, Y0, Y1 = (W - zc_w) / 2, (W + zc_w) / 2, zy + y0 * zc_h / H, zy + y1 * zc_h / H
+            else:
+                X0, X1, Y0, Y1 = 0, W, y0, y1
+            a0, a1, b0, b1 = round(X0 / 4), round(X1 / 4), round(Y0 / 4), round(Y1 / 4)
+            reads[punch] = np.stack([cv2.resize(fr[b0:b1, a0:a1], (bw, bh), interpolation=cv2.INTER_AREA) for fr in q]) \
+                * (1 - al) + lg * al
+    for punch in ((False, True) if not reads else ()):
         if punch:
             X0, X1, Y0, Y1 = (W - zc_w) / 2, (W + zc_w) / 2, zy + y0 * zc_h / H, zy + y1 * zc_h / H
         else:
@@ -857,6 +1002,13 @@ def frame_check_m(v: dict, G_: np.ndarray, keep: Path, margin: float = 1.2, junk
                                   *G.gpu_input(SRC, crop=(sx, sy, sw_, sh_), resize=(bw, bh)),
                                   "-vf", f"fps={FPS},format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
         reads[punch] = np.frombuffer(raw, np.uint8).reshape(-1, bh, bw).astype(np.float32) * (1 - al) + lg * al
+    pm = np.ones((bh, bw), bool)                              # маска «вне плашки промокода» в полосе 1/8
+    if not pn:
+        px0, py0, px1, py1 = PROMO_BOX
+        r0, r1 = max(0, (py0 - 16 - y0) * bh // (y1 - y0)), min(bh, (py1 + 30 - y0) * bh // (y1 - y0) + 1)
+        c0, c1 = max(0, (px0 - 16) * bw // W), min(bw, (px1 + 24) * bw // W + 1)
+        pm[r0:r1, c0:c1] = False
+    pd = round(PROMO_D * FPS) if not pn else 0
     flags, f = [], 0
     for i, p in enumerate(pp["pcs"]):
         src = reads[(i % 2 == v["parity"]) and n_odd > 0]
@@ -869,7 +1021,8 @@ def frame_check_m(v: dict, G_: np.ndarray, keep: Path, margin: float = 1.2, junk
             if oj >= len(G_):
                 continue
             kk = min(base + j, len(src) - 1)
-            d = {dk: float(np.abs(G_[oj] - src[kk + dk]).mean()) for dk in range(-3, 4) if 0 <= kk + dk < len(src)}
+            msk = pm if pf - 1 <= oj <= pf + pd + 1 else slice(None)   # плашка видна и на кадре pf+pd (between включительно)
+            d = {dk: float(np.abs(G_[oj][msk] - src[kk + dk][msk]).mean()) for dk in range(-3, 4) if 0 <= kk + dk < len(src)}
             best = min(d, key=d.get)
             if d[best] > junk:
                 flags.append((oj, "мусор", round(d[best], 1)))
@@ -889,6 +1042,129 @@ def build_m(v: dict, tmp: Path, keep: Path) -> tuple[bool, str, np.ndarray | Non
     if fr:
         return False, f"кадры не те {fr[:4]}", None
     return True, "", CB.hash_of(H_)
+
+
+def unpause(pp: dict) -> dict:
+    """План с паузой промокода → без паузы: всё после стоп-кадра сдвигается на его длину назад."""
+    pn = pp["promo_n"]
+    if not pn:
+        return pp
+    pt, dt = pp["promo_f"] / FPS, pn / FPS
+    sh = lambda t: t - dt if t >= pt + dt - 1e-6 else min(t, pt)   # noqa: E731
+    q = dict(pp)
+    q["subs"] = [[sh(a), sh(b), t] for a, b, t in pp["subs"]]
+    ai_file, ai_t, ai_len = pp["ai"]
+    q["ai"] = [ai_file, sh(ai_t), ai_len]
+    if "slot" in pp:
+        q["slot"] = [sh(pp["slot"][0]), sh(pp["slot"][1])]
+    q["bleeps"] = [[sh(a), sh(b)] for a, b in pp["bleeps"]]
+    q["total"], q["nf"], q["promo_n"] = pp["total"] - dt, pp["nf"] - pn, 0
+    return q
+
+
+_CLAIMS: dict = {}
+
+
+def _redo_claims(dest: Path):
+    """Заявки пересборки папки dest (две машины: core/farm_node — ролик берёт тот, кто первым создал заявку)."""
+    from core import farm_node as NODE
+    d = WORK / "claims" / f"redo_{dest.parent.name}"
+    if d not in _CLAIMS:
+        _CLAIMS[d] = NODE.Claims(d)
+    return _CLAIMS[d]
+
+
+def _redo_one(js: str, dest: str) -> tuple[str, str]:
+    """Один ролик пересборки — в отдельном ПРОЦЕССЕ (18.11: в потоках Python держал 1,2 ядра — слои, звук и сверка
+    шли по очереди, видеокарта простаивала; 6 роликов/мин). "skip" — ролик готов или его собирает другая машина."""
+    import shutil
+    from core import farm_node as NODE
+    js, dest = Path(js), Path(dest)
+    cl, key = _redo_claims(dest), dest.stem
+    if dest.exists() or not cl.take(key):
+        return dest.name, "skip"
+    try:
+        v = json.loads(js.read_text(encoding="utf-8"))
+        v["pp"] = unpause(v["pp"])
+        keep = NODE.local_dir(WORK / "redo") / dest.stem          # промежуточные — на диске этой машины
+        tmp = keep / "out.mp4"
+        keep.mkdir(parents=True, exist_ok=True)
+        why = ""
+        for att in range(2):
+            ok, why, h = build_m(v, tmp, keep)
+            if ok:
+                shutil.move(str(tmp), str(dest) + f".part_{NODE.HOST}")   # ноутбук: с его диска в общую папку
+                Path(str(dest) + f".part_{NODE.HOST}").replace(dest)
+                np.save(WORK / "redo" / f"{dest.name}.npy", np.packbits(h > 0, axis=1))
+                shutil.rmtree(keep, ignore_errors=True)
+                cl.done(key)
+                return dest.name, ""
+        cl.drop(key)
+        return dest.name, why
+    except BaseException:
+        cl.drop(key)
+        raise
+
+
+def redo(src_dirs: list[str], jobs: int = 6) -> int:
+    """18.11 правки клиента для готовых роликов: те же варианты (план из batch/meta), новый хук и промокод без паузы →
+    <папка>_v2. Каждый кадр сверяется с исходником (frame_check_m), отпечатки — для итоговой проверки."""
+    from concurrent.futures import ThreadPoolExecutor
+    import time as _t
+    from core import clip_batch as CB
+    meta = WORK / "batch" / "meta"
+    items = []
+    for sd in src_dirs:
+        sd = Path(sd)
+        dd = sd.with_name(sd.name + "_v2")
+        dd.mkdir(parents=True, exist_ok=True)
+        for f in sorted(sd.glob("*.mp4")):
+            if not (dd / f.name).exists():
+                items.append((meta / f"{f.name}.json", dd / f.name))
+    nlim = int(__import__("os").environ.get("MR_REDO_N", "0"))
+    if nlim:                                                  # тест: первые N
+        items = items[:nlim]
+    t0, done, bad, skipped = _t.time(), 0, [], 0
+    from core import farm_node as NODE
+    NODE.tee_remote_log(__file__)                             # ноутбук: лог ещё и в общую папку (_node_logs)
+    progress = NODE.Progress(Path(__file__).name)
+
+    def one(it):
+        js, dest = it
+        v = json.loads(js.read_text(encoding="utf-8"))
+        v["pp"] = unpause(v["pp"])
+        keep = WORK / "redo" / dest.stem
+        tmp = keep / "out.mp4"
+        keep.mkdir(parents=True, exist_ok=True)
+        for att in range(2):
+            ok, why, h = build_m(v, tmp, keep)
+            if ok:
+                tmp.replace(dest)
+                np.save(keep.parent / f"{dest.name}.npy", np.packbits(h > 0, axis=1))
+                return dest.name, ""
+        return dest.name, why
+
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    with ProcessPoolExecutor(jobs) as ex:
+        futs = [ex.submit(_redo_one, str(js), str(dest)) for js, dest in items]
+        for fu in as_completed(futs):
+            try:
+                nm, why = fu.result()
+            except Exception as e:  # noqa: BLE001
+                nm, why = "?", repr(e)[:300]
+            done += 1
+            if why == "skip":                                  # готов или его собирает другая машина (заявка)
+                skipped += 1
+            elif why:
+                bad.append((nm, why))
+                print("  НЕ ПРОШЁЛ", nm, why, flush=True)
+            el = _t.time() - t0
+            if done % 10 == 0 or done == len(items):
+                print(f"  [{done}/{len(items)}] {el / 60:.1f} мин, {done / max(el / 60, 0.01):.1f}/мин", flush=True)
+            progress("Матрёшка v2: хук на плашке, промо без паузы", done - skipped, len(items))
+    print(f"ИТОГ ({NODE.HOST}): собрано {len(items) - len(bad) - skipped}, у другой машины/готовы {skipped}, "
+          f"не прошли {len(bad)} — из {len(items)}", flush=True)
+    return 0 if not bad else 1
 
 
 def audio_pass(jobs: int = 6) -> int:
@@ -977,7 +1253,14 @@ def main() -> int:
     ap.add_argument("--audition", type=int, default=0, help="прослушка: N роликов × пресеты войса A–D")
     ap.add_argument("--audio", action="store_true", help="утро: звук фраз v2 в готовые ролики (видео не трогать)")
     ap.add_argument("--vtest", type=int, default=0, help="N вариантов на сцену через партийный путь (проверка сверки)")
+    ap.add_argument("--redo", nargs="*", default=None, help="папки готовых → <папка>_v2 с правками клиента 18.11")
+    ap.add_argument("--redo-n", type=int, default=0, help="только первые N (тест)")
     a = ap.parse_args()
+    if a.redo is not None and not a.redo:                   # --redo без папок: сделать копии сцен
+        make_proxies()
+        return 0
+    if a.redo:
+        return redo(a.redo, a.jobs)
     if a.audition:
         return audition(a.audition)
     if a.audio:

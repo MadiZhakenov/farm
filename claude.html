@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Клод</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+body{background:#0d1117;color:#e6edf3;font:15px system-ui,sans-serif;margin:0;
+  padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.stick{position:sticky;top:0;z-index:5;background:#0d1117;padding-top:max(14px,env(safe-area-inset-top));border-bottom:1px solid #21262d;margin:0 -4px;padding-left:4px;padding-right:4px}
+.w{max-width:860px;margin:0 auto}h1{font-size:20px;margin:0}.m{color:#8b949e;font-size:13px}a{color:#58a6ff}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+nav.tabs a{display:inline-flex;align-items:center;gap:6px;color:#c9d1d9;text-decoration:none;font-size:14px;line-height:1.2;padding:7px 12px;border:1px solid #30363d;border-radius:8px;background:#161b22}
+nav.tabs a[hidden]{display:none}nav.tabs a i{font-style:normal;font-size:15px;line-height:1}nav.tabs a span{white-space:nowrap}
+nav.tabs a:hover{border-color:#58a6ff}nav.tabs a.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:#161b22;color:#c9d1d9;border:1px solid #30363d;border-radius:18px;padding:8px 13px;font-size:14px;cursor:pointer;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.on{background:#1f6feb;border-color:#1f6feb;color:#fff}.chip .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e3b341;margin-right:6px;vertical-align:1px}
+.bar{display:flex;gap:8px;align-items:center;margin:10px 0 4px}.bar .m{flex:1;min-width:0}
+.btn{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.5}
+.warn{background:#3b2a10;color:#e3b341;border-radius:8px;padding:10px 12px;margin:6px 0;font-size:14px;line-height:1.45}
+.warn code{background:#0d1117;color:#e6edf3;padding:2px 5px;border-radius:4px;word-break:break-all}
+#L{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.q{margin:14px 0 6px auto;max-width:85%;width:fit-content;background:#1f6feb;color:#fff;border-radius:14px 14px 4px 14px;padding:9px 13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.a{background:#161b22;border:1px solid #30363d;border-radius:14px 14px 14px 4px;padding:10px 13px;max-width:100%;overflow-wrap:anywhere;line-height:1.5;box-sizing:border-box}
+.a p{margin:0 0 8px}.a p:last-child{margin-bottom:0}.a .h{font-weight:700;margin:10px 0 4px}.a li{margin-left:18px}
+.a pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px;overflow-x:auto;font-size:12.5px;white-space:pre}
+.a code{background:#0d1117;padding:1px 4px;border-radius:4px;font-size:13px}.a pre code{padding:0;background:none}
+.a .tw{overflow-x:auto}.a table{border-collapse:collapse;font-size:13px;margin:4px 0}.a td,.a th{border:1px solid #30363d;padding:4px 7px;text-align:left;vertical-align:top}
+.a.err{border-color:#6e2b2b;background:#2a1517;color:#ffb1aa}
+.meta{color:#8b949e;font-size:12px;margin:4px 2px 0;display:flex;gap:10px;align-items:flex-start}.meta>details,.meta>span{flex:1;min-width:0}
+.meta summary{cursor:pointer}.meta ol{margin:4px 0 0;padding-left:20px}
+.cp{background:none;border:0;color:#58a6ff;font-size:12.5px;padding:0 2px;cursor:pointer;white-space:nowrap;flex:none}
+.live{color:#8b949e;font-size:13px;margin-top:6px}.live b{color:#e3b341}
+.pend{background:#1f2a37;border:1px solid #30363d;border-radius:10px;padding:9px 12px;margin-top:6px;font-size:13px;color:#c9d1d9;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pend span{flex:1;min-width:180px}
+.sep{text-align:center;color:#8b949e;font-size:12px;margin:18px 0 4px;border-top:1px dashed #30363d;padding-top:8px}
+.empty{color:#8b949e;text-align:center;margin:30px 10px;line-height:1.5}
+.cmp{position:fixed;left:0;right:0;bottom:0;background:#0d1117;border-top:1px solid #30363d;
+  padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.cmp .in{max-width:860px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;background:#161b22;color:#e6edf3;border:1px solid #30363d;border-radius:12px;padding:10px 12px;font:16px system-ui,sans-serif;max-height:40vh;min-height:44px;box-sizing:border-box}
+#S{background:#238636;color:#fff;border:0;border-radius:12px;height:44px;min-width:54px;font-size:20px;cursor:pointer}
+#S.stop{background:#da3633}#S:disabled{opacity:.45;cursor:not-allowed}
+textarea:disabled{opacity:.55}textarea[hidden]{display:none}
+.recbar{flex:1;display:flex;align-items:center;gap:10px;background:#161b22;border:1px solid #da3633;border-radius:12px;min-height:44px;padding:0 4px 0 12px;box-sizing:border-box;font-size:15px;min-width:0}
+.recbar[hidden]{display:none}.recbar .dot{width:10px;height:10px;border-radius:50%;background:#f85149;animation:bl 1s infinite;flex:none}
+@keyframes bl{50%{opacity:.25}}.recbar b{font-variant-numeric:tabular-nums;font-weight:600;flex:none}
+.recbar .lv{flex:1;min-width:30px;height:6px;background:#30363d;border-radius:3px;overflow:hidden}.recbar .lv i{display:block;height:100%;width:0;background:#56d364;transition:width .1s}
+.recbar .h{color:#8b949e;font-size:12.5px;white-space:nowrap}
+.recbar button{background:none;border:0;color:#8b949e;font-size:20px;cursor:pointer;padding:6px 10px;flex:none}
+@media (max-width:420px){.recbar .h{display:none}}
+#A,#M{background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:12px;height:44px;min-width:44px;font-size:19px;cursor:pointer;flex:none;padding:0}
+#A:disabled,#M:disabled{opacity:.45;cursor:not-allowed}#A[hidden],#M[hidden]{display:none}
+.att{max-width:860px;margin:0 auto 6px;display:flex;gap:8px;overflow-x:auto;padding:2px 0}.att[hidden]{display:none}
+.att .c{position:relative;flex:none;width:66px;height:66px;border-radius:10px;background:#161b22;border:1px solid #30363d;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:24px}
+.att .c img,.att .c video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.att .c .pr{position:absolute;left:0;bottom:0;height:4px;background:#58a6ff;width:0;transition:width .2s}.att .c.done .pr{display:none}
+.att .c.err{border-color:#da3633;cursor:pointer}
+.att .c .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:#000b;color:#fff;border:0;font-size:12px;line-height:22px;padding:0;cursor:pointer}
+.att .c .nm{position:absolute;left:0;right:0;bottom:5px;font-size:10px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px}
+.att .c.done .nm{display:none}
+.qa{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin:6px 0 0 auto;max-width:85%}
+.qa a{display:block;width:104px;height:104px;border-radius:10px;overflow:hidden;position:relative;background:#161b22;border:1px solid #30363d}
+.qa img{width:100%;height:100%;object-fit:cover}
+.qa a.v::after{content:"▶";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:28px;text-shadow:0 0 8px #000}
+#PL{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;height:100vh;height:100dvh}
+#PL[hidden]{display:none}
+.plt{display:flex;align-items:center;gap:6px;padding:8px calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));padding-top:max(8px,env(safe-area-inset-top));color:#fff;font-size:14px;flex:none}
+.plt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plt button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:8px;min-width:42px;height:42px;font-size:17px;cursor:pointer;padding:0 10px}
+.pls{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;touch-action:pan-y;padding:0 env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 12px) env(safe-area-inset-left);transition:transform .15s,opacity .15s}
+#PLV,#PLI{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+#PLV[hidden],#PLI[hidden]{display:none}
+.pn{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:70px;border-radius:10px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:32px;cursor:pointer;z-index:2}
+.pn.p{left:6px}.pn.n{right:6px}.pn:disabled,.pn[hidden]{opacity:0;pointer-events:none}
+.qa .fl{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:8px 10px;font-size:13px;color:#c9d1d9}
+.st{max-width:860px;margin:0 auto 6px;font-size:13px;color:#e3b341;display:flex;align-items:center;gap:8px}
+.st[hidden]{display:none}.st a{color:#58a6ff;cursor:pointer;margin-left:auto;white-space:nowrap}
+.spin{width:14px;height:14px;border:2px solid #e3b34155;border-top-color:#e3b341;border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.loading{display:flex;align-items:center;justify-content:center;gap:10px;color:#8b949e;margin:40px 0}
+.loading .spin{border-color:#8b949e55;border-top-color:#8b949e}
+@media (max-width:600px){body{padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+.stick{padding-top:max(8px,env(safe-area-inset-top))}header.top{margin-bottom:6px}header.top h1{display:none}
+h1{font-size:18px}nav.tabs{margin-left:0;width:100%;flex-wrap:nowrap;gap:4px}
+nav.tabs a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;padding:8px 0;font-size:11.5px;letter-spacing:-.2px}
+nav.tabs a i{font-size:20px}nav.tabs a span{overflow:hidden;text-overflow:ellipsis;max-width:100%}.q{max-width:92%}}
+</style></head><body><div class="w">
+<div class="stick"><header class="top"><h1>🤖 Клод</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/claude" class="on"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=4"></script>
+<div class="chips" id="C"></div></div>
+<div class="bar"><div class="m" id="INFO"></div></div>
+<div id="W"></div>
+<div id="L"><div id="LD"></div><div id="TU"></div><div id="LV"></div><div id="JB"></div></div>
+</div>
+<div id="PL" hidden><div class="plt"><span id="PLT"></span><button id="PLX" title="закрыть">✕</button></div><div class="pls" id="PLS"><button class="pn p" id="PLP">‹</button><video id="PLV" controls playsinline preload="auto"></video><img id="PLI" alt="" hidden><button class="pn n" id="PLN">›</button></div></div>
+<div class="cmp"><div class="st" id="ST" hidden><span class="spin"></span><span id="STT"></span><a id="STA" hidden>написать всё равно</a></div><div class="att" id="AT" hidden></div><div class="in"><button id="A" title="прикрепить фото, видео или файл">📎</button><input type="file" id="F" multiple hidden><textarea id="T" rows="1" placeholder="Вопрос в чат…"></textarea><div class="recbar" id="RB" hidden><span class="dot"></span><b id="RBT">0:00</b><span class="lv"><i id="RBL"></i></span><span class="h">➤ — отправить</span><button id="RBX" title="отменить запись">✕</button></div><button id="M" hidden title="голосовое к вложениям">🎤</button><button id="S" title="голосовое: нажми и говори">🎤</button></div></div>
+<script>
+const $=id=>document.getElementById(id);
+if(location.port!=="8767")$("out").hidden=false;
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};
+const post=(a,o)=>fetch("/api/claude/"+a,{method:"POST",headers:{"Content-Type":"application/json","X-Farm":"1"},body:JSON.stringify(o)}).then(login).then(r=>r.json());
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const hm=s=>{const d=new Date(s*1000);return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const dur=s=>{s=Math.max(0,Math.round(s));return s<60?`${s} с`:s<3600?`${Math.floor(s/60)} мин ${pad(s%60)} с`:`${Math.floor(s/3600)} ч ${pad(Math.floor(s%3600/60))} мин`};
+function inl(s){s=esc(s);
+  return s.replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')}
+function md(src){                                     // простой и безопасный markdown: всё экранируется
+  const parts=(src||"").split(/```[^\n]*\n?/);let h="";
+  parts.forEach((p,i)=>{if(i%2){h+="<pre><code>"+esc(p.replace(/\n$/,""))+"</code></pre>";return}
+    const L=p.split("\n");let para=[];const flush=()=>{if(para.length){h+="<p>"+para.join("<br>")+"</p>";para=[]}};
+    for(let k=0;k<L.length;k++){const l=L[k];
+      if(/^\s*\|.*\|\s*$/.test(l)){flush();let rows=[];while(k<L.length&&/^\s*\|.*\|\s*$/.test(L[k]))rows.push(L[k++]);k--;
+        rows=rows.filter(r=>!/^\s*\|[\s:|-]+\|\s*$/.test(r)).map(r=>r.trim().slice(1,-1).split("|").map(c=>inl(c.trim())));
+        h+='<div class="tw"><table>'+rows.map((r,ri)=>"<tr>"+r.map(c=>ri?`<td>${c}</td>`:`<th>${c}</th>`).join("")+"</tr>").join("")+"</table></div>";continue}
+      const hd=l.match(/^#{1,4}\s+(.*)/);if(hd){flush();h+=`<div class="h">${inl(hd[1])}</div>`;continue}
+      const li=l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);if(li){flush();const n=l.match(/^\s*(\d+)[.)]/);h+=`<div><li style="list-style:${n?"none":"disc"}">${n?n[1]+". ":""}${inl(li[1])}</li></div>`;continue}
+      if(!l.trim()){flush();continue}para.push(inl(l))}
+    flush()});
+  return h}
+let CH=[],cur=decodeURIComponent(location.hash.slice(1))||localStorage.getItem("claudeChat")||"",TH=null,force=false,sending=false;
+// страница меняет только то, что изменилось: выделение текста и поле ввода не сбиваются (юзер 19.12, телефон)
+let KEEP=new Map(),JSIG=null,LDS=null,LVS=null,chipSig="",appSig=null,dirty=false,touching=false;
+const LOADING='<div class="loading"><span class="spin"></span>загружаю переписку…</div>';
+function resetView(){KEEP.clear();JSIG=null;LVS=null;$("TU").innerHTML="";$("LV").innerHTML="";$("JB").innerHTML="";$("LD").innerHTML=LOADING;LDS=LOADING}
+let selT=0;document.addEventListener("selectionchange",()=>{selT=Date.now()});
+const selecting=()=>{const s=getSelection();return !!(s&&s.rangeCount&&!s.isCollapsed&&$("L").contains(s.anchorNode)&&Date.now()-selT<60000)};
+function chips(){const C=$("C");
+  if(CH.length&&!CH.some(c=>c.id===cur))cur=CH[0].id;
+  const sig=JSON.stringify([cur,CH.map(c=>[c.id,c.title])]);if(sig===chipSig)return;
+  const moved=!chipSig||JSON.parse(chipSig)[0]!==cur;chipSig=sig;C.innerHTML="";
+  if(!CH.length){C.append(el("div","m","чатов приложения Claude не нашёл"));return}
+  for(const c of CH){const b=el("button","chip"+(c.id===cur?" on":""),c.title);b.title=`${c.title} · был активен ${hm(c.last)}`;
+    b.onclick=()=>{if(c.id===cur)return;cur=c.id;localStorage.setItem("claudeChat",cur);TH=null;force=false;
+      resetView();chips();lockInput();loadThread(true)};C.append(b)}
+  const on=C.querySelector(".on");                         // только вбок, страницу не двигаем
+  if(on&&moved)C.scrollLeft+=on.getBoundingClientRect().left-C.getBoundingClientRect().left-(C.clientWidth-on.offsetWidth)/2}
+async function loadChats(){const d=await (login(await fetch("/api/claude/chats",{cache:"no-cache"}))).json();CH=d.chats||[];chips();
+  const a=!!d.app;if(a!==appSig){appSig=a;const W=$("W");W.innerHTML="";
+    if(!a)W.append(el("div","warn","Приложение Claude на ПК не открыто — вопросы будут ждать, пока его откроют."))}}
+const iso=s=>s?Date.parse(s)/1000:0;
+function ansBlock(text){const a=el("div","a");a.innerHTML=md(text||"…");return a}
+async function copy(text,b){let ok=false;
+  try{if(navigator.clipboard&&isSecureContext){await navigator.clipboard.writeText(text);ok=true}}catch(e){}
+  if(!ok){const ta=document.createElement("textarea");ta.value=text;ta.readOnly=true;
+    ta.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";document.body.append(ta);
+    ta.select();ta.setSelectionRange(0,text.length);try{ok=document.execCommand("copy")}catch(e){}ta.remove()}
+  b.textContent=ok?"✓ скопировано":"не вышло — выделите пальцем";setTimeout(()=>b.textContent="📋 копировать",1800)}
+const tkey=t=>t.t+"|"+t.q.length+"|"+t.q.slice(0,40);
+const tsig=t=>JSON.stringify([t.q,t.a,t.done,t.end,(t.tools||[]).length,(t.tools||[]).slice(-1)[0],(t.att||[]).length]);
+function qNode(t){const f=document.createDocumentFragment(),at=t.att||[];let q=t.q||"";   // вопрос + превью вложений
+  if(at.length)q=q.replace(/\n*📎 Вложения \(\d+\):[\s\S]*$/,"").trim();
+  if(q||!at.length)f.append(el("div","q",q));
+  if(at.length){const g=el("div","qa");for(const a of at){
+    if(a.th){const l=el("a",a.v?"v":"");l.href=a.src;l.title=a.n;const i=el("img");i.loading="lazy";i.alt=a.n;i.src=a.th;l.append(i);
+      l.onclick=e=>{e.preventDefault();const m=at.filter(x=>x.th);plOpen(m,m.indexOf(a))};g.append(l)}
+    else g.append(el("span","fl","📄 "+a.n))}f.append(g)}
+  return f}
+function turnNode(t){const g=el("div","turn");g.append(qNode(t),ansBlock(t.a));
+  const mt=el("div","meta"),s=hm(iso(t.t))+(t.done&&t.end?` · ответ за ${dur(iso(t.end)-iso(t.t))}`:"");
+  if(t.tools&&t.tools.length){const dt=el("details");dt.append(el("summary",null,`${s} · действий ${t.tools.length}`));
+    const ol=el("ol");t.tools.forEach(x=>ol.append(el("li",null,x)));dt.append(ol);mt.append(dt)}else mt.append(el("span",null,s));
+  if(t.a){const cp=el("button","cp","📋 копировать");cp.onclick=()=>copy(t.a,cp);mt.append(cp)}
+  g.append(mt);return g}
+function jobBox(job){const p=el("div","pend");
+  if(job.state==="wait"){p.append(el("span","idle"));
+    const f=el("button","btn","Отправить сейчас");f.onclick=async()=>{await post("force",{c:cur});loadThread(true)};p.append(f)}
+  else if(job.state==="sending")p.append(el("span",null,"📤 вставляю вопрос в приложение…"));
+  else{p.append(el("span",null,"⚠ не ушло: "+(job.err||"")));const f=el("button","btn","Ещё раз");
+    f.onclick=async()=>{const q=job.q;await post("cancel",{c:cur});await post("ask",{c:cur,q});loadThread(true)};p.append(f)}
+  if(job.state!=="sending"){const x=el("button","btn","Отменить");
+    x.onclick=async()=>{const r=await post("cancel",{c:cur});if(r.q&&!T.value.trim()){T.value=r.q;grow()}loadThread(true)};p.append(x)}
+  return p}
+// → true, если что-то в переписке поменялось
+function render(){if(touching||selecting()){dirty=true;return false}dirty=false;
+  const c=CH.find(x=>x.id===cur);
+  const info=c?`Вопрос уходит прямо в чат «${c.title}» в приложении Claude на ПК — переписка видна и там. Пока за ПК работают, вопрос ждёт минуту простоя.`:"";
+  if($("INFO").textContent!==info)$("INFO").textContent=info;
+  if(!TH){lockInput();return false}
+  const tu=TH.turns||[],lt=tu[tu.length-1];let job=TH.job;let ch=false;
+  const nq=s=>String(s||"").replace(/\s+/g," ").trim().replace(/[\s.,!?…;:]+$/,"");
+  if(job&&lt&&nq(lt.q)===nq(job.q)&&iso(lt.t)>=job.t-5)job=null;   // вопрос уже в переписке — второй пузырь не рисуем
+  const ld=!tu.length&&!job?'<div class="empty">В этом чате пока нет вопросов. Задайте свой.</div>':"";
+  if(ld!==LDS){LDS=ld;$("LD").innerHTML=ld;ch=true}
+  const box=$("TU"),want=[],seen=new Set();
+  for(const t of tu){const k=tkey(t),s=tsig(t);let e=KEEP.get(k);
+    if(!e||e.s!==s){const n=turnNode(t),od=e&&e.n.querySelector("details[open]"),nd=n.querySelector("details");
+      if(od&&nd)nd.open=true;e={n,s};KEEP.set(k,e);ch=true}
+    want.push(e.n);seen.add(k)}
+  for(const k of [...KEEP.keys()])if(!seen.has(k))KEEP.delete(k);
+  for(const n of [...box.children])if(!want.includes(n)){n.remove();ch=true}
+  want.forEach((n,i)=>{if(box.children[i]!==n){box.insertBefore(n,box.children[i]||null);ch=true}});
+  const last=tu[tu.length-1];
+  const lv=last&&!last.done?`<div class="live"><b>● отвечает</b> · ${dur(Date.now()/1000-iso(last.t))}`+(last.tools&&last.tools.length?` · ${esc(last.tools[last.tools.length-1])}`:"")+"</div>":"";
+  if(lv!==LVS){if(!LVS!==!lv)ch=true;LVS=lv;$("LV").innerHTML=lv}
+  const js=job?JSON.stringify([job.state,job.q,job.err,(job.att||[]).length]):"";
+  if(js!==JSIG){JSIG=js;const J=$("JB");J.innerHTML="";if(job){J.append(qNode(job),jobBox(job))}ch=true}
+  const sp=$("JB").querySelector(".idle");
+  if(sp){const x=`⏳ ждёт: за ПК работают (простой ${TH.idle} с из ${TH.need}). Отправлю сам, когда компьютер освободится.`;if(sp.textContent!==x)sp.textContent=x}
+  lockInput();return ch}
+function lockInput(){const tu=(TH&&TH.turns)||[],job=TH&&TH.job,last=tu[tu.length-1];
+  let why="";
+  if(voicing)why="распознаю голосовое…";
+  else if(uploading)why="догружаю файлы — потом сразу отправлю…";
+  else if(sending)why="отправляю…";
+  else if(!TH)why="загружаю переписку…";
+  else if(job&&job.state==="wait")why="вопрос ждёт отправки — дождитесь, пока он уйдёт в чат";
+  else if(job&&job.state==="sending")why="вставляю вопрос в приложение…";
+  else if(last&&!last.done)why="Клод отвечает — новый вопрос можно будет написать после ответа";
+  const lock=sending||voicing||(!!why&&!(force&&!job));
+  if($("T").disabled!==lock){$("T").disabled=lock;$("S").disabled=lock;$("A").disabled=lock;$("M").disabled=lock}
+  if(rec&&$("S").disabled)$("S").disabled=false;                     // идёт запись — остановить можно всегда
+  btnMode()
+  const ph=lock?"подождите…":"Вопрос в чат…";if($("T").placeholder!==ph)$("T").placeholder=ph;
+  if($("ST").hidden!==!why)$("ST").hidden=!why;if($("STT").textContent!==why)$("STT").textContent=why;
+  const sa=!(why&&!sending&&!job&&TH&&last&&!last.done)||force;if($("STA").hidden!==sa)$("STA").hidden=sa}
+let seqN=0,seqDone=0,busyAt=0;
+async function loadThread(jump){if(!cur)return;if(!jump&&busyAt&&Date.now()-busyAt<10000)return; // медленная связь — не копим запросы
+  const my=++seqN,want=cur;busyAt=Date.now();let d;
+  try{d=await (login(await fetch("/api/claude/thread?c="+encodeURIComponent(cur),{cache:"no-cache"}))).json()}finally{if(my===seqN)busyAt=0}
+  if(my<seqDone||want!==cur)return;seqDone=my;
+  const doc=document.documentElement,nearEnd=innerHeight+scrollY>=doc.scrollHeight-160;TH=d;
+  const ch=render();
+  if((jump||ch&&nearEnd&&document.activeElement!==T)&&!touching&&!selecting())scrollTo(0,doc.scrollHeight)}
+// пока палец на переписке или выделен текст — ничего не перерисовываем; отпустили — догоняем
+$("L").addEventListener("touchstart",()=>{touching=true},{passive:true});
+const untouch=()=>{if(!touching)return;touching=false;setTimeout(()=>{if(dirty&&!touching&&!selecting())render()},700)};
+addEventListener("touchend",untouch,{passive:true});addEventListener("touchcancel",untouch,{passive:true});
+document.addEventListener("selectionchange",()=>{if(dirty&&!touching&&!selecting())render()});
+const T=$("T");const grow=()=>{T.style.height="auto";T.style.height=Math.min(T.scrollHeight,innerHeight*.4)+"px"};T.oninput=()=>{grow();btnMode()};
+T.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!matchMedia("(pointer:coarse)").matches){e.preventDefault();send()}};
+async function send(again){if(!cur||sending||uploading)return;             // одно нажатие — один вопрос
+  if(ATT.some(a=>a.st==="up")){uploading=true;lockInput();await Promise.all(ATT.map(a=>a.p));uploading=false;lockInput()}
+  if(ATT.some(a=>a.st==="err")){alert("Не все файлы загрузились — нажми на файл с ⚠, чтобы повторить, или убери его ✕");return}
+  const at=attText(),q=[T.value.trim(),at].filter(Boolean).join("\n\n");if(!q)return;
+  sending=true;lockInput();let r;
+  try{r=await post("ask",{c:cur,q,again:!!again})}catch(e){r={ok:false,msg:"нет связи с ПК — вопрос не ушёл"}}
+  sending=false;
+  if(!r.ok){lockInput();if(r.dup){if(confirm(r.msg+"\n\nОтправить его ещё раз?"))send(true)}else alert(r.msg||"не получилось");return}
+  T.value="";grow();attClear();force=false;lockInput();await loadThread(true)}
+// ---- голосовые (юзер 19.12): поле пустое → зелёная кнопка = 🎤. Нажал — запись; ещё раз (➤) — на ПК распознаётся
+// (Whisper на видеокарте, звук никуда не уходит) и уходит в чат текстом «🎤 …»; ✕ — отменить.
+let rec=null,voicing=false,uploading=false;
+function btnMode(){const S=$("S"),has=!!T.value.trim(),hasA=ATT.length>0,t=rec||has||hasA?"➤":"🎤";if(S.textContent!==t)S.textContent=t;
+  const ti=rec?"отправить голосовое":(t==="🎤"?"голосовое: нажми и говори":"отправить");if(S.title!==ti)S.title=ti;
+  const m=hasA&&!has&&!rec;if($("M").hidden!==!m)$("M").hidden=!m;                 // к вложениям можно сказать голосом
+  if($("A").hidden!==!!rec)$("A").hidden=!!rec}
+// ---- вложения (юзер 19.12): 📎 → фото/видео/файл сразу грузится на ПК (полоска на превью); при отправке в чат уходят
+// пути к файлам — Клод открывает их сам (у видео ПК ещё готовит кадры по секундам и речь текстом).
+let ATT=[];
+const kindOf=f=>/^image\//.test(f.type)?"img":/^video\//.test(f.type)?"vid":"file";
+function attNode(a){const c=el("div","c");
+  if(a.kind==="img"){const i=el("img");i.src=a.url;c.append(i)}
+  else if(a.kind==="vid"){const v=el("video");v.muted=true;v.playsInline=true;v.preload="metadata";v.src=a.url+"#t=0.5";c.append(v)}
+  else c.append(el("span",null,"📄"));
+  a.nm=el("span","nm");a.pr=el("i","pr");const x=el("button","x","✕");x.title="убрать";
+  x.onclick=e=>{e.stopPropagation();attDel(a)};c.onclick=()=>{if(a.st==="err")attUp(a)};
+  c.append(a.nm,a.pr,x);a.node=c}
+function attUpd(a){a.node.className="c"+(a.st==="ok"?" done":a.st==="err"?" err":"");
+  a.nm.textContent=a.st==="err"?"⚠ повторить":a.st==="up"?a.pct+" %":a.name;a.pr.style.width=a.pct+"%";
+  a.node.title=a.st==="err"?a.name+": "+a.err+" — нажми, чтобы повторить":a.name}
+function attSync(){const box=$("AT");box.hidden=!ATT.length;
+  for(const n of [...box.children])if(!ATT.some(a=>a.node===n))n.remove();
+  for(const a of ATT)if(a.node.parentNode!==box)box.append(a.node);btnMode();lockInput()}
+function attAdd(files){for(const f of files){if(ATT.length>=10){alert("Не больше 10 файлов за раз");break}
+    if(f.size>1024**3){alert((f.name||"файл")+": больше 1 ГБ — не возьму");continue}
+    const a={f,name:f.name||"file",kind:kindOf(f),pct:0,st:"up"};a.url=a.kind!=="file"?URL.createObjectURL(f):"";
+    attNode(a);ATT.push(a);attUp(a)}
+  attSync()}
+function attUp(a){a.st="up";a.pct=0;attUpd(a);
+  a.p=new Promise(done=>{const x=new XMLHttpRequest();a.xhr=x;
+    x.open("POST","/api/claude/upload?name="+encodeURIComponent(a.name));x.setRequestHeader("X-Farm","1");
+    x.setRequestHeader("Content-Type",a.f.type||"application/octet-stream");
+    x.upload.onprogress=e=>{if(e.lengthComputable){a.pct=Math.min(99,Math.floor(e.loaded/e.total*100));attUpd(a)}};
+    x.onload=()=>{if(x.status===401||x.status===403){location.href="/login";return}
+      let r;try{r=JSON.parse(x.responseText)}catch(e){r={ok:false,msg:"ПК ответил непонятно"}}
+      if(r.ok){a.st="ok";a.res=r;a.pct=100}else{a.st="err";a.err=r.msg||"ошибка"}attUpd(a);btnMode();done()};
+    x.onerror=x.onabort=()=>{a.st="err";a.err="нет связи с ПК";attUpd(a);done()};
+    x.send(a.f)})}
+function attDel(a){a.dead=true;if(a.st==="up"&&a.xhr)a.xhr.abort();if(a.url)URL.revokeObjectURL(a.url);ATT=ATT.filter(x=>x!==a);attSync()}
+function attClear(){for(const a of ATT)if(a.url)URL.revokeObjectURL(a.url);ATT=[];attSync()}
+function attText(){const ok=ATT.filter(a=>a.st==="ok");if(!ok.length)return "";
+  return `📎 Вложения (${ok.length}):\n`+ok.map(a=>{const r=a.res,w=r.kind==="img"?"фото":r.kind==="vid"?"видео":"файл";
+    let s=`• ${w} ${a.name} — ${r.path}`;
+    if(r.kind==="vid"){if(r.dur)s+=`\n  длина ${r.dur} с`;if(r.sheet)s+=`\n  обзор 8 кадров: ${r.sheet}`;
+      if(r.frames)s+=`\n  кадры по секундам: ${r.frames}`;if(r.speech)s+=`\n  речь текстом: ${r.speech}`}
+    return s}).join("\n")}
+async function startRec(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){alert("Этот браузер не умеет записывать звук");return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){alert("Нет доступа к микрофону — разреши микрофон для этого сайта в настройках браузера");return}
+  fetch("/api/claude/voicewarm",{method:"POST",headers:{"X-Farm":"1"}}).catch(()=>{});   // модель на ПК грузится, пока говоришь
+  const type=["audio/webm;codecs=opus","audio/mp4","audio/ogg;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+  let mr;try{mr=new MediaRecorder(stream,type?{mimeType:type,audioBitsPerSecond:48000}:undefined)}catch(e){mr=new MediaRecorder(stream)}
+  const r={mr,stream,chunks:[],t0:Date.now(),send:false};rec=r;
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)r.chunks.push(e.data)};
+  mr.onstop=()=>{if(r.done)return;r.done=true;stream.getTracks().forEach(t=>t.stop());clearInterval(r.tm);if(r.ac)r.ac.close().catch(()=>{});
+    if(rec===r)rec=null;$("RB").hidden=true;T.hidden=false;btnMode();lockInput();
+    if(r.send)sendVoice(new Blob(r.chunks,{type:mr.mimeType||type||"audio/webm"}))};
+  try{mr.start(1000)}catch(e){stream.getTracks().forEach(t=>t.stop());if(rec===r)rec=null;btnMode();lockInput();
+    alert("Не получилось начать запись — попробуй ещё раз");return}
+  try{const AC=window.AudioContext||window.webkitAudioContext,ac=new AC();ac.resume&&ac.resume();const an=ac.createAnalyser();an.fftSize=512;
+    ac.createMediaStreamSource(stream).connect(an);r.ac=ac;r.an=an;r.buf=new Uint8Array(an.fftSize)}catch(e){}
+  r.tm=setInterval(()=>{const s=Math.floor((Date.now()-r.t0)/1000);$("RBT").textContent=`${Math.floor(s/60)}:${pad(s%60)}`;
+    if(r.an){r.an.getByteTimeDomainData(r.buf);let m=0;for(const v of r.buf)m=Math.max(m,Math.abs(v-128));$("RBL").style.width=Math.min(100,m/90*100)+"%"}
+    if(s>=300)stopRec(true)},100);                                      // 5 мин — отправляю сам
+  $("RBT").textContent="0:00";$("RBL").style.width="0";T.hidden=true;$("RB").hidden=false;btnMode();lockInput()}
+function stopRec(send){const r=rec;if(!r||r.stopping)return;r.stopping=true;r.send=send;   // второе нажатие ➤, пока запись закрывается, — мимо
+  try{if(r.mr.state!=="inactive")r.mr.stop();else r.mr.onstop()}catch(e){r.mr.onstop()}}
+async function sendVoice(blob){
+  if(blob.size<800){alert("Запись пустая — попробуй ещё раз");return}
+  voicing=true;lockInput();let r;
+  try{r=await (login(await fetch("/api/claude/voice?c="+encodeURIComponent(cur),{method:"POST",headers:{"Content-Type":blob.type||"audio/webm","X-Farm":"1"},body:blob}))).json()}
+  catch(e){r={ok:false,msg:"нет связи с ПК — голосовое не ушло"}}
+  voicing=false;lockInput();
+  if(!r.ok){alert(r.msg||"не получилось распознать");return}
+  if(!r.text){alert("Не расслышал — попробуй ещё раз, ближе к микрофону");return}
+  T.value="🎤 "+r.text;grow();btnMode();await send()}               // не ушло (дубль, нет связи) — текст остаётся в поле
+// ---- просмотр вложений (юзер 19.12): как карусели во вкладке «Тесты» — на весь экран, ‹ › и свайп вбок между файлами
+// сообщения, ✕ / свайп вниз / «назад» / Esc — закрыть (раньше открывалось новой вкладкой — из приложения на iPhone не выйти).
+const PL={list:[],i:0};
+function plOpen(list,i){if(!list.length)return;PL.list=list;PL.i=Math.max(0,i);$("PL").hidden=false;document.body.style.overflow="hidden";
+  history.pushState({pl:1},"");plShow()}
+function plShow(){const it=PL.list[PL.i],v=$("PLV"),im=$("PLI"),one=PL.list.length<2;
+  $("PLT").textContent=it.n+(one?"":` · ${PL.i+1} / ${PL.list.length}`);
+  $("PLP").hidden=$("PLN").hidden=one;$("PLP").disabled=PL.i<=0;$("PLN").disabled=PL.i>=PL.list.length-1;
+  if(it.v){im.hidden=true;v.hidden=false;v.poster=it.th;v.src=it.src;v.play().catch(()=>{})}
+  else{v.pause();v.removeAttribute("src");v.hidden=true;im.hidden=false;im.src=it.th;const big=new Image();big.onload=()=>{if(PL.list[PL.i]===it)im.src=it.src};big.src=it.src}
+  const nx=PL.list[PL.i+1];if(nx&&!nx.v)(new Image()).src=nx.src}
+function plGo(d){const j=PL.i+d;if(j<0||j>=PL.list.length)return;PL.i=j;plShow()}
+function plClose(fromPop){if($("PL").hidden)return;const v=$("PLV");v.pause();v.removeAttribute("src");v.load();$("PLI").removeAttribute("src");
+  $("PLS").style.transform="";$("PLS").style.opacity="";
+  $("PL").hidden=true;document.body.style.overflow="";if(!fromPop&&history.state&&history.state.pl)history.back()}
+$("PLX").onclick=()=>plClose(false);$("PLP").onclick=()=>plGo(-1);$("PLN").onclick=()=>plGo(1);
+addEventListener("popstate",()=>plClose(true));
+addEventListener("keydown",e=>{if($("PL").hidden)return;if(e.key==="Escape")plClose(false);if(e.key==="ArrowRight")plGo(1);if(e.key==="ArrowLeft")plGo(-1)});
+{let tx=0,ty=0,on=false;const S=$("PLS");
+  S.addEventListener("touchstart",e=>{if(e.touches.length>1){on=false;return}on=true;tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+  S.addEventListener("touchmove",e=>{if(!on||e.touches.length>1)return;const dy=e.touches[0].clientY-ty,dx=e.touches[0].clientX-tx;
+    if(dy>0&&dy>1.5*Math.abs(dx)){S.style.transition="none";S.style.transform=`translateY(${dy}px)`;S.style.opacity=String(Math.max(.3,1-dy/400))}},{passive:true});
+  S.addEventListener("touchend",e=>{if(!on)return;on=false;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;S.style.transition="";
+    if(dy>110&&dy>1.5*Math.abs(dx))return plClose(false);                          // свайп вниз — закрыть
+    S.style.transform="";S.style.opacity="";
+    if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy))plGo(dx<0?1:-1)},{passive:true})}
+$("S").onclick=()=>{if(rec)return stopRec(true);if(!T.value.trim()&&!ATT.length)return startRec();send()};
+$("M").onclick=()=>startRec();
+$("A").onclick=()=>$("F").click();$("F").onchange=()=>{attAdd([...$("F").files]);$("F").value=""};
+T.addEventListener("paste",e=>{const fs=[...((e.clipboardData&&e.clipboardData.files)||[])];if(fs.length){e.preventDefault();attAdd(fs)}});
+addEventListener("dragover",e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files"))e.preventDefault()});
+addEventListener("drop",e=>{const fs=[...((e.dataTransfer&&e.dataTransfer.files)||[])];if(fs.length){e.preventDefault();attAdd(fs)}});
+$("RBX").onclick=()=>stopRec(false);
+addEventListener("pagehide",()=>stopRec(false));
+$("STA").onclick=()=>{force=true;lockInput();$("T").focus()};
+resetView();lockInput();
+(async()=>{await loadChats();await loadThread(true)})();
+
+// свежие данные: сразу, когда вернулись в приложение/на вкладку или появилась сеть; в фоне не спрашиваем
+function onBack(f){let last=0;const go=()=>{if(document.hidden||Date.now()-last<800)return;last=Date.now();f()};
+  document.addEventListener("visibilitychange",go);addEventListener("focus",go);addEventListener("online",go);
+  addEventListener("pageshow",e=>{if(e.persisted)go()})}
+setInterval(()=>{if(!document.hidden)loadThread()},1500);
+setInterval(()=>{if(!document.hidden)loadChats()},10000);
+onBack(()=>{loadChats();loadThread()});
+addEventListener("dash",e=>{if(document.hidden)return;if(e.detail.startsWith("/api/claude/thread"))loadThread();else if(e.detail.startsWith("/api/claude/chats"))loadChats()});   // толчок «изменилось» (21.12)
+</script></body></html>

@@ -222,6 +222,23 @@ PROFILES.update({
                     "day in the life office", "office vibes", "working at the office"],
     },
 })
+# 2417 — реакции UGC-креаторов: человек смотрит в телефон (фронталка) и реагирует; без текста, без монтажа
+PROFILES["react2417"] = {
+    "ref_t": [], "refs": [],
+    "texts": ["front camera selfie video of a young woman holding her phone, looking at the phone screen and "
+              "reacting: surprised, amazed, smiling, natural home light, amateur UGC",
+              "young man watching something on his phone and laughing, front camera selfie video, casual room",
+              "ugc creator reaction video, person looks at the screen, raises eyebrows, wow face, close-up of the face"],
+    "neg": ["big text captions on the screen", "professional studio commercial", "dance video",
+            "makeup tutorial", "green screen meme template", "cartoon or anime", "two videos side by side"],
+    "ban": r"\b(ai generated|midjourney|promo code|sale|discount)\b",
+    "ocr_max": 8, "need_face": True,
+    "queries": ["ugc reaction", "ugc creator reaction", "reaction face video", "shocked reaction", "surprised reaction",
+                "reacting to my phone", "watching my phone reaction", "wow reaction", "omg reaction video",
+                "laughing at my phone", "funny reaction face", "girl reacting", "guy reacting", "reaction selfie video",
+                "mind blown reaction", "impressed reaction", "ugc content creator", "ugc girl", "ugc model",
+                "reaction meme video", "reacting to tiktok", "when you see it reaction"],
+}
 PAGES = 2            # страниц поиска на запрос (по 25)
 DUR_MIN, DUR_MAX = 3.0, 90.0
 TOP_FRAMES = 80      # сколько лучших по превью проверять по кадрам
@@ -435,8 +452,8 @@ def main() -> int:
             seen |= {c["id"] for c in json.loads(sheet_json.read_text(encoding="utf-8"))}
         print(f"[like] эталонов {len(ref_imgs)} кадров из {len(liked)} видео, пропускаем {len(seen)} виденных",
               flush=True)
-    ref_v = emb.embed_images(ref_imgs)
     pos_v, neg_v = emb.embed_texts(prof["texts"]), emb.embed_texts(prof["neg"])
+    ref_v = emb.embed_images(ref_imgs) if ref_imgs else pos_v   # без эталонных кадров — по описанию
 
     def parts(imgs: list[Image.Image]) -> tuple[np.ndarray, np.ndarray]:
         v = emb.embed_images(imgs)
@@ -536,6 +553,9 @@ def main() -> int:
         if any(bin(h ^ s).count("1") <= 6 for s in seen):
             continue  # перезалив того же видео
         if prof.get("no_face") and has_face(ims):
+            n_face += 1
+            continue
+        if prof.get("need_face") and not has_face(ims):
             n_face += 1
             continue
         if ocr and has_text(ims):

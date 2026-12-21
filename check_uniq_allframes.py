@@ -18,6 +18,9 @@ import torch
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+import os as _os  # noqa: E402
+# 20.11 (юзер: «проверка вечно на проце»): распаковка — видеодекодером по умолчанию (UF_HWDEC=0 — процессором)
+_os.environ.setdefault("UF_HWDEC", "10")
 from core.uniq_fast import DEV, real_hash  # noqa: E402
 
 
@@ -49,11 +52,16 @@ def main() -> int:
             return c[0][:, 0], c[0][:, 1]
         return real_hash(f, tuple(a.strip))
     R = []
-    with ThreadPoolExecutor(8) as ex:
+    with ThreadPoolExecutor(12) as ex:
         for i, r in enumerate(ex.map(one, files), 1):
             R.append(r)
             if i % 5 == 0 or i == len(files):
                 prog("отпечатки каждого кадра", i, len(files))
+    if a.hash_cache:                                       # 20.11: кэш сохраняется — повторная проверка за секунды
+        new = {str(f): (np.stack([h, m], 1).astype(np.uint8), f.stat().st_mtime) for f, (h, m) in zip(files, R)}
+        if new.keys() - hc.keys() or any(hc[k][1] != v[1] for k, v in new.items() if k in hc):
+            hc.update(new)
+            np.savez(a.hash_cache, d=np.array(hc, dtype=object))
     prog("сравнение всех пар (видеокарта)", len(files), len(files))
     vid = np.concatenate([np.full(len(h), i) for i, (h, _) in enumerate(R)])
     A = torch.tensor(np.concatenate([h for h, _ in R]), dtype=torch.half, device=DEV)

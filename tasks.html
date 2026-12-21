@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Задачи</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+body{background:#0d1117;color:#e6edf3;font:14px system-ui,sans-serif;margin:0;padding:24px 16px;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.w{max-width:1100px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.m{color:#8b949e;font-size:13px}a{color:#58a6ff}
+.c{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 14px;margin-top:10px;min-width:0}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+nav.tabs a{display:inline-flex;align-items:center;gap:6px;color:#c9d1d9;text-decoration:none;font-size:14px;line-height:1.2;padding:7px 12px;border:1px solid #30363d;border-radius:8px;background:#161b22}
+nav.tabs a[hidden]{display:none}nav.tabs a i{font-style:normal;font-size:15px;line-height:1}nav.tabs a span{white-space:nowrap}
+nav.tabs a:hover{border-color:#58a6ff}nav.tabs a.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+@media (max-width:600px){nav.tabs{margin-left:0;width:100%;flex-wrap:nowrap;gap:4px}
+nav.tabs a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;padding:8px 0;font-size:11.5px;letter-spacing:-.2px}
+nav.tabs a i{font-size:20px}nav.tabs a span{overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+html,body{overflow-x:hidden}
+.sum{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:6px;align-items:start}
+.col h3{display:flex;align-items:center;gap:8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#8b949e;margin:12px 0 0}
+.col h3 b{background:#21262d;color:#c9d1d9;border-radius:10px;padding:1px 8px;font-size:12px;letter-spacing:0}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.row{cursor:pointer;display:block;color:inherit;text-decoration:none}.row:hover{border-color:#58a6ff}
+.t{font-weight:600;font-size:15px;overflow-wrap:anywhere;line-height:1.35}.id{color:#79c0ff;margin-right:6px;white-space:nowrap}
+.sn{color:#8b949e;font-size:12.5px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.tag{background:#21262d;border-radius:4px;padding:1px 7px;font-size:12px;color:#8b949e;white-space:nowrap}
+.tag.me{background:#12361f;color:#56d364}.tag.nobody{background:#3b2a10;color:#e3b341}
+.st{white-space:nowrap;border-radius:10px;padding:2px 9px;font-size:12px;background:#22272e;color:#c9d1d9;display:inline-flex;align-items:center;gap:6px}
+.empty{color:#8b949e;font-size:13px;padding:14px;border:1px dashed #30363d;border-radius:8px;margin-top:10px;text-align:center}
+.err{background:#3c1618;color:#ff7b72;border-radius:6px;padding:8px 12px;margin-top:10px}
+.back{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:8px 12px;font-size:14px;cursor:pointer;margin-top:12px}
+h2{font-size:19px;margin:14px 0 6px;overflow-wrap:anywhere;line-height:1.35}
+.cp{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5;margin-top:8px;user-select:text;-webkit-user-select:text}
+.doc{background:#0d1117;border:1px solid #21262d;border-radius:6px;padding:10px 12px;margin-top:10px}
+.att{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.col{min-width:0}@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr);gap:0}}
+@media (max-width:600px){body{padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+h1{font-size:18px}.c{padding:11px}.back{width:100%;padding:11px}}
+</style></head><body><div class="w">
+<header class="top"><h1>📋 Задачи</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks" class="on"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=4"></script>
+<div id="LIST">
+<div class="m">ClickUp · Постинг-Контент / Монтаж — все активные задачи, назначены на тебя или нет. Нажми на задачу — откроется описание.</div>
+<div class="sum" id="SUM"></div>
+<div id="E"></div>
+<div class="cols"><div class="col"><h3><span class="dot" style="background:#87909e"></span>to do <b id="N1">…</b></h3><div id="C1"></div></div>
+<div class="col"><h3><span class="dot" style="background:#5f55ee"></span>in progress <b id="N2">…</b></h3><div id="C2"></div></div></div>
+</div>
+<div id="ONE" hidden></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};
+if(location.port!=="8767")$("out").hidden=false;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const pad=n=>String(n).padStart(2,"0");
+const dd=s=>{if(!s)return"";const d=new Date(s*1000);return `${pad(d.getDate())}.${pad(d.getMonth()+1)}`};
+const hm=s=>{const d=new Date(s*1000);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const dt=s=>s?`${dd(s)} ${hm(s)}`:"";
+async function copy(text,b){let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){
+  const ta=el("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.append(ta);ta.select();try{ok=document.execCommand("copy")}catch(e){}ta.remove()}
+  const o=b.textContent;b.textContent=ok?"✓ скопировано":"не вышло";setTimeout(()=>b.textContent=o,1500)}
+function cpBtn(text,label){const b=el("button","cp",label);b.onclick=e=>{e.stopPropagation();copy(text,b)};return b}
+const ext=(href,text)=>{const a=el("a",null,text);a.href=href;a.target="_blank";a.rel="noopener noreferrer";return a};
+// ссылки в тексте → кликабельные
+function linkify(text,box){box=box||el("div","txt");String(text).split(/(https?:\/\/[^\s<>"'«»]+)/).forEach((p,i)=>box.append(i%2?ext(p,p):document.createTextNode(p)));return box}
+// описание ClickUp (markdown): [текст](ссылка), ![картинка](ссылка), **жирный**, # заголовки, \_ экраны
+const unesc=s=>s.replace(/\\([\\`*_{}\[\]()#+\-.!>~|])/g,"$1");
+function md(src){const box=el("div","txt");
+  String(src).split("\n").forEach((line,li)=>{if(li)box.append("\n");
+    let h=line.match(/^\s{0,3}#{1,6}\s+(.*)$/);const tgt=h?el("b"):box;if(h)line=h[1];
+    line=line.replace(/^(\s*)[-*]\s+\[( |x)\]\s+/i,(m,s,x)=>s+(x.trim()?"☑ ":"☐ ")).replace(/^(\s*)[-*]\s+/,"$1• ");
+    const re=/(!?)\[([^\]]*)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>"'«»)\]]+)/g;let last=0,m;
+    const plain=s=>{unesc(s).split(/\*\*(.+?)\*\*/).forEach((p,i)=>tgt.append(i%2?el("b",null,p):document.createTextNode(p)))};
+    while((m=re.exec(line))){plain(line.slice(last,m.index));last=re.lastIndex;
+      if(m[4]){const u=unesc(m[4]);tgt.append(ext(u,u))}
+      else{const u=unesc(m[3]),t=unesc(m[2])||u;tgt.append(ext(u,(m[1]?"🖼 ":"")+t))}}
+    plain(line.slice(last));if(h)box.append(tgt)});
+  return box}
+function whoTags(x){const w=el("span","meta");w.style.marginTop="0";
+  if(!x.who.length)w.append(el("span","tag nobody","⚠ не назначена"));
+  x.who.forEach(n=>w.append(el("span","tag"+(n===D?.me?" me":""),n===D?.me?"✓ ты":n)));return w}
+
+// ---- список
+let D=null,lastT="";
+function card(x){const c=el("a","c row");c.href="#"+encodeURIComponent(x.cid||x.id);
+  const t=el("div","t");t.append(el("span","id",x.cid||x.id),document.createTextNode(x.name));c.append(t);
+  const m=el("div","meta");m.append(whoTags(x));
+  m.append(el("span","tag",`от ${x.by||"?"} · ${dd(x.created)}`));
+  if(x.due)m.append(el("span","tag"+(x.due*1000<Date.now()?" nobody":""),"срок "+dd(x.due)));
+  if(x.link)m.append(el("span","tag me","🔗 Link"));
+  c.append(m);if(x.snip)c.append(el("div","sn",x.snip));return c}
+function render(){if(!D)return;
+  const E=$("E");E.innerHTML="";if(D.err)E.append(el("div","err",(D.ok?"Не обновилось: ":"")+D.err));
+  const S=$("SUM");S.innerHTML="";
+  if(D.t){S.append(el("span","m",`обновлено ${hm(D.t)}`));
+    const nb=D.tasks.filter(x=>!x.who.length).length,oth=D.tasks.filter(x=>x.who.length&&!x.mine).length;
+    if(nb)S.append(el("span","tag nobody",`не назначено: ${nb}`));if(oth)S.append(el("span","tag",`на других: ${oth}`));
+    const a=ext("https://app.clickup.com/","открыть ClickUp ↗");a.className="m";S.append(a)}
+  [["to do","C1","N1"],["in progress","C2","N2"]].forEach(([st,c,n])=>{const L=$(c),list=D.tasks.filter(x=>x.status===st);
+    $(n).textContent=list.length;L.innerHTML="";if(!list.length)L.append(el("div","empty",D.ok?"пусто":"—"));list.forEach(x=>L.append(card(x)))})}
+async function load(){const t=await (login(await fetch("/api/tasks",{cache:"no-cache"}))).text();
+  if(t===lastT)return;lastT=t;D=JSON.parse(t);if(!$("LIST").hidden)render()}
+
+// ---- задача
+let ONE=null,oneT="";
+function renderOne(j,id){const O=$("ONE"),y=scrollY;O.innerHTML="";
+  const bk=el("button","back","‹ Все задачи");bk.onclick=()=>{location.hash=""};O.append(bk);
+  if(!j.ok&&!j.name){O.append(el("div","err",j.err||"не загрузилась"));return}
+  if(j.err)O.append(el("div","err","Не обновилось: "+j.err));
+  const h=el("h2");h.append(el("span","id",j.cid||j.id),document.createTextNode(j.name));O.append(h);
+  const m=el("div","meta");const s=el("span","st");const d=el("span","dot");d.style.background=j.color||"#87909e";s.append(d,j.status);m.append(s,whoTags(j));
+  m.append(el("span","tag",`от ${j.by||"?"} · ${dt(j.created)}`));if(j.due)m.append(el("span","tag","срок "+dd(j.due)));
+  (j.tags||[]).forEach(t=>m.append(el("span","tag","#"+t)));O.append(m);
+  const c=el("div","c"),hd=el("div","hd");hd.append(el("b",null,"Описание"));
+  const bt=el("span","meta");bt.style.marginTop="0";if(j.desc)bt.append(cpBtn(unesc(j.desc),"📋 копировать"));
+  const op=ext(j.url,"открыть в ClickUp ↗");op.className="cp";bt.append(op);hd.append(bt);c.append(hd);
+  c.append(j.desc?md(j.desc):el("div","m","(описания нет)"));
+  O.append(c);
+  const lk=el("div","c"),lh=el("div","hd");lh.append(el("b",null,"🔗 Link"));if(j.link)lh.append(cpBtn(j.link,"📋 копировать"));lk.append(lh);
+  lk.append(j.link?linkify(j.link):el("div","m","пусто — сюда пойдут пути на NAS, когда проект сдадим"));
+  if(j.att&&j.att.length){const a=el("div","att");a.append(el("div","m","вложения:"));j.att.forEach(f=>a.append(ext(f.url,"📎 "+f.title)));c.append(a)}
+  (j.docs||[]).forEach(x=>{const dc=el("div","doc"),dh=el("div","hd"),t=el("div","m");t.append(ext(x.url,"📄 документ ТЗ (Google Docs)"));
+    if(x.ok){t.append(` · текст на ${dt(x.t)}`+(x.stale?` (сейчас ${x.stale})`:""));dh.append(t,cpBtn(x.text,"📋 копировать документ"));dc.append(dh,linkify(x.text))}
+    else{t.append(" · "+x.err);dh.append(t);dc.append(dh)}c.append(dc)});
+  if((j.docs||[]).length){const r=el("button","cp","↻ перечитать документ");r.style.marginTop="10px";r.onclick=()=>{r.textContent="читаю…";loadOne(true)};c.append(r)}
+  if(j.link)O.insertBefore(lk,c);else O.append(lk);scrollTo(0,y)}
+let oneSeq=0;
+async function loadOne(fresh){const id=decodeURIComponent(location.hash.slice(1));if(!id)return;const my=++oneSeq;
+  const t=await (login(await fetch("/api/tasks/one?id="+encodeURIComponent(id)+(fresh?"&fresh=1":""),{cache:"no-cache"}))).text();
+  if(my!==oneSeq||decodeURIComponent(location.hash.slice(1))!==id)return;
+  if(t===oneT&&!fresh)return;oneT=t;ONE=JSON.parse(t);renderOne(ONE,id)}
+function route(){const id=decodeURIComponent(location.hash.slice(1));
+  if(id){$("LIST").hidden=true;$("ONE").hidden=false;
+    if(!ONE||(ONE.cid||ONE.id)!==id){const O=$("ONE");O.innerHTML="";const bk=el("button","back","‹ Все задачи");bk.onclick=()=>{location.hash=""};
+      const x=D&&D.tasks.find(t=>(t.cid||t.id)===id);const h=el("h2");if(x){h.append(el("span","id",id),document.createTextNode(x.name))}
+      O.append(bk,h,el("div","c m","загружаю описание…"));oneT="";scrollTo(0,0)}
+    loadOne(false)}
+  else{$("ONE").hidden=true;$("LIST").hidden=false;ONE=null;oneT="";render();scrollTo(0,listY)}}
+let listY=0;addEventListener("scroll",()=>{if(!$("LIST").hidden)listY=scrollY},{passive:true});
+addEventListener("hashchange",route);
+
+// свежие данные: каждые 30 с и сразу при возвращении; пока палец на экране или выделен текст — не перерисовываем
+function onBack(f){let last=0;const go=()=>{if(document.hidden||Date.now()-last<800)return;last=Date.now();f()};
+  document.addEventListener("visibilitychange",go);addEventListener("focus",go);addEventListener("online",go);
+  addEventListener("pageshow",e=>{if(e.persisted)go()})}
+let tHeld=false,tUp=0,selT=0;addEventListener("touchstart",()=>{tHeld=true},{passive:true});
+for(const ev of ["touchend","touchcancel"])addEventListener(ev,()=>{tHeld=false;tUp=Date.now()},{passive:true});
+document.addEventListener("selectionchange",()=>{selT=Date.now()});
+const holdDraw=()=>tHeld||Date.now()-tUp<700||(!getSelection().isCollapsed&&Date.now()-selT<60000);
+const tick=()=>{if(document.hidden||holdDraw())return;if($("ONE").hidden)load();else loadOne(false)};
+load().then(route);setInterval(tick,30000);onBack(tick);
+addEventListener("dash",e=>{if(e.detail.startsWith("/api/tasks"))tick()});   // толчок «изменилось» (21.12)
+</script></body></html>

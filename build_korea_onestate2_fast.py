@@ -405,7 +405,7 @@ def render(A: Assets, pl: dict, keep: Path, dest: Path) -> None:
         ins += G.gpu_input(PX / f"{p['sid']}.mp4", crop=band_rect(A, p), resize=(W, K.BAND_H),
                            ss=max(0.0, (p["kf"] - 0.5) / FPS))
         fc.append(f"[{i}:v]fps={FPS},trim=end_frame={NF[i]},setpts=PTS-STARTPTS,setsar=1,split[fg{i}][s{i}];"
-                  f"[s{i}]scale=192:108,crop=61:108,boxblur=6:2,scale={W}:{H},eq=brightness=-0.12,setsar=1[bg{i}];"
+                  f"[s{i}]scale=192:108,crop=61:108,boxblur=6:2,eq=brightness=-0.12,scale={W}:{H}:flags=bilinear,setsar=1[bg{i}];"
                   f"[bg{i}][fg{i}]overlay=0:{K.BAND_Y}[c{i}]")
     p = pl["s1"]
     ins += G.gpu_input(PX / f"{p['sid']}.mp4", crop=os_rect(A, p), resize=(W, H), ss=max(0.0, (p["kf"] - 0.5) / FPS))
@@ -442,7 +442,8 @@ def render(A: Assets, pl: dict, keep: Path, dest: Path) -> None:
 def decode_checks(path: Path, keep: Path) -> tuple:
     g, r, h = keep / "g.raw", keep / "r.raw", keep / "h.raw"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-hwaccel", "cuda", "-i", str(path), "-filter_complex",
-                    f"[0:v]split=3[a][b][c];[a]scale={W // 8}:{H // 8}:flags=area,format=gray[g];"
+                    f"[0:v]split=2[a][c];[a]scale={W // 4}:{H // 4}:flags=area,split=2[a1][b];"
+                    f"[a1]scale={W // 8}:{H // 8}:flags=area,format=gray[g];"
                     f"[b]scale=54:96,format=rgb24[r];[c]scale=17:16:flags=area,format=gray[h]",
                     "-map", "[g]", "-f", "rawvideo", str(g), "-map", "[r]", "-f", "rawvideo", str(r),
                     "-map", "[h]", "-f", "rawvideo", str(h)], capture_output=True)
@@ -568,7 +569,7 @@ def build_one(ctx: Ctx, tag: str, n: int, k: int, dest: Path, base_seed: int) ->
                 f.unlink()
         with ctx.lock:
             ctx.done += 1
-        return f"{dest.name} (попытка {att}, сдвиги {offs})"
+        return f"{dest.name} (попытка {att}, кругов прогноза {st.get('rounds', 0)}, похожих кадров {nn}, сдвиги {offs})"
     raise RuntimeError(f"{dest.name}: 12 попыток без приёмки")
 
 
@@ -643,7 +644,9 @@ def main() -> int:
         futs = {ex.submit(build_one, ctx, tag, n, k, dest, a.seed * 7919): dest for tag, n, k, dest in todo}
         for i, fu in enumerate(as_completed(futs), 1):
             try:
-                fu.result()
+                r = fu.result()
+                if a.test or i <= 5:
+                    print(f"  + {r}", flush=True)
             except Exception as e:                        # noqa: BLE001
                 print(f"  СБОЙ {futs[fu].name}: {str(e)[-300:]}", flush=True)
             prog("сборка + проверка каждого кадра", done0 + ctx.done, total)

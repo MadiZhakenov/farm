@@ -156,7 +156,9 @@ TAKES = {
           (PA / "IMG_5737.mp4", 3.00, 4.60),   # брови вверх, «вот это да»
           (PA / "IMG_5724.mp4", 0.00, 1.20),   # рот открыт, восторг
           (PA / "IMG_5723.mp4", 3.50, 5.30),   # ладонь у рта, «не может быть»
-          (PA / "IMG_5733.mp4", 5.40, 6.60)],  # ладонь у рта
+          (PA / "IMG_5733.mp4", 5.40, 6.60),   # ладонь у рта
+          (PA / "IMG_5725.mp4", 4.40, 5.60),   # 20.11: ладонь у рта, «ой»
+          (PA / "IMG_5728.mp4", 1.00, 3.00)],  # 20.11: смеётся, «вау», кулак
     # B (лист 0.33 с, 18.11): прежние 4 окна разбиты на 8 моментов шока
     "B": [(PB / "IMG_8077.mp4", 0.25, 1.25),   # руки вверх, рот открыт
           (PB / "IMG_8077.mp4", 1.35, 3.40),   # ладони на щеках
@@ -165,7 +167,8 @@ TAKES = {
           (PB / "IMG_8084.mp4", 0.25, 1.50),   # рот открыт, рука у лица
           (PB / "IMG_8084.mp4", 3.30, 4.40),   # руки вверх, кричит
           (PB / "IMG_8085.mp4", 0.95, 2.40),   # ладонь у рта
-          (PB / "IMG_8085.mp4", 2.40, 3.40)],  # руки вверх, рот открыт
+          (PB / "IMG_8085.mp4", 2.40, 3.40),   # руки вверх, рот открыт
+          (PB / "IMG_8087.mp4", 2.60, 4.80)],  # 20.11: крупно, глаза круглые
 }
 DUR: dict[str, float] = {}
 
@@ -334,8 +337,8 @@ def text_img(kind: str, cy: float) -> tuple[Image.Image, int, int]:
 # ---------------- план ролика ----------------
 # 18.11 замер (30 вариантов на образ): кадрирование фото 1–1.16 + поле — 4 % пар одного образа ближе 40 бит;
 # + зум всей страницы 1–1.12 и кадрирование фото 1–1.4 — 0.1 %. Берём зум страницы 1–1.10 (шапка цела), фото 1–1.35.
-PH_Z, PG_Z, FACE_Z = (1.0, 1.35), (1.0, 1.07), (1.08, 1.45)   # лицо: замер ёмкости окна 18.11 — шире зум ×2
-CLOSE = {("A", 1), ("A", 2)}                         # крупные планы A: зум ≤ 1.10 (хук не на рот)
+PH_Z, PG_Z, FACE_Z = (1.0, 1.5), (1.0, 1.12), (1.08, 1.45)   # 20.11 (1684): фото и страница шире — страницы упирались в банк
+CLOSE = {("A", 1), ("A", 2), ("B", 8)}                         # крупные планы A: зум ≤ 1.10 (хук не на рот)
 THR_PRED = 44                                          # прогноз строже приёмки (40): сжатие сдвигает отпечаток на 1–4 бита
 
 
@@ -360,9 +363,9 @@ def roll_face(rng: random.Random, girl: str, f: dict) -> dict:
     f["kf"] = round(st * FPS)
     st = f["kf"] / FPS
     z = (rng.uniform(1.04, 1.12) if (girl, f["take"]) in CLOSE      # A: лица крупные — хук не на рот
-         else rng.uniform(FACE_Z[0], 1.28 if girl == "A" else FACE_Z[1]))
+         else rng.uniform(FACE_Z[0], 1.40 if girl == "A" else FACE_Z[1]))   # 20.11: A до 1.40 (лица A кончились)
     cw, ch = G._even(W / z), G._even(H / z)
-    x = G._even((W - cw) * rng.uniform(0.15, 0.85))
+    x = G._even((W - cw) * rng.uniform(0.05, 0.95))
     y = G._even((H - ch) * rng.uniform(0.55 if girl == "A" else 0.4, 1.0))   # лицо выше, хуку место под подбородком
     f.update(clip=str(clip), st=round(st, 3), crop=(x, y, cw, ch))
     return f
@@ -539,7 +542,7 @@ def fields_t(pl: dict) -> None:
     pl["_fd"] = _up_t(0.03 * (0.5 + 0.5 * wave_field(rng)) + 0.035 * cell_field(rng))
     rng = random.Random(pl["fseed"] + 1)
     wv2, cf2 = wave_field(rng), cell_field(rng)
-    v = _up_t(0.04 * wv2 + 0.06 * (cf2 * 2 - 1))
+    v = _up_t(0.045 * wv2 + 0.08 * (cf2 * 2 - 1))       # 20.11 (1684): поле на лице сильнее — лица упирались в банк
     a = v.abs().clamp(0, 1)
     col = (v < 0).float()                                  # белый — осветление, чёрный — затемнение
     t, tx, ty = pl["_A"].text[("hook", pl["hook_cy"])]
@@ -739,11 +742,32 @@ BANK_LOCK = threading.Lock()
 
 
 class Bank:
-    def __init__(self):
-        self.t = torch.zeros((0, 256), dtype=BDT, device=BDEV)
+    """20.11: место выделяется заранее и растёт ×1.5 (было torch.cat на каждый ролик — 1626 18.11: кэш видеопамяти
+    дорос до 8 ГБ от сотен склеек растущего банка)."""
+    CH = 131072
+
+    def __init__(self, cap: int = 1_600_000):           # ~820 МБ half: 750 прошлых + 300 сданных + 2000 новых
+        self.buf = torch.empty((cap, 256), dtype=BDT, device=BDEV)
+        self.n = 0
+
+    @property
+    def t(self) -> torch.Tensor:
+        return self.buf[:self.n]
 
     def add(self, h: np.ndarray) -> None:
-        self.t = torch.cat([self.t, torch.from_numpy(np.asarray(h, np.float32)).to(BDEV).to(BDT)])
+        h = np.asarray(h, np.float32)
+        k = len(h)
+        if self.n + k > len(self.buf):
+            nb = torch.empty((max(int(len(self.buf) * 1.5), self.n + k), 256), dtype=BDT, device=BDEV)
+            for i in range(0, self.n, self.CH):
+                nb[i:min(i + self.CH, self.n)] = self.buf[i:min(i + self.CH, self.n)]
+            self.buf = nb
+            HW.empty_cache()
+        for i in range(0, k, self.CH):
+            c = torch.from_numpy(h[i:i + self.CH]).to(BDEV).to(BDT)
+            self.buf[self.n + i:self.n + i + len(c)] = c
+            del c
+        self.n += k
 
 
 def near(h: np.ndarray, bank: torch.Tensor, thr: int = THR) -> int:
@@ -903,7 +927,8 @@ def build_one(ctx: Ctx, tag: str, i: int, girl: str) -> str:
             shutil.rmtree(keep, ignore_errors=True)
         keep.mkdir(parents=True, exist_ok=True)
         seed = ({"yt": 1, "tt": 2, "test": 3}[tag] * 100000 + i) * 100 + att + int(os.environ.get("MV_SEED", "0")) * 7919
-        pl = plan(girl, seed)
+        g_ = girl if att < int(os.environ.get("MV_FALLBACK_AT", "2")) else ("B" if girl == "A" else "A")   # 20.11: не собралось за 8 попыток — другая девушка
+        pl = plan(g_, seed)
         pl["_A"] = ctx.A
         rr = random.Random(seed * 7 + 1)
         ok = False
@@ -932,7 +957,7 @@ def build_one(ctx: Ctx, tag: str, i: int, girl: str) -> str:
                 for k in bad_pg:
                     fails[k] += 1
                     if fails[k] >= 3:                      # образ не проходит — другой образ того же типа
-                        P = POOLS[girl]["dull" if k < PRE else "bright"]
+                        P = POOLS[g_]["dull" if k < PRE else "bright"]
                         used = {pg["key"] for pg in pl["pages"]}
                         free = [e for e in P if ekey(e) not in used]
                         if free:
@@ -944,11 +969,11 @@ def build_one(ctx: Ctx, tag: str, i: int, girl: str) -> str:
                     ffails[j] += 1
                     if ffails[j] >= 4:
                         used = {f["take"] for f in pl["face"]}
-                        free = [t for t in range(len(TAKES[girl])) if t not in used]
+                        free = [t for t in range(len(TAKES[g_])) if t not in used]
                         if free:
                             pl["face"][j]["take"] = rr.choice(free)
                         ffails[j] = 0
-                    roll_face(rr, girl, pl["face"][j])
+                    roll_face(rr, g_, pl["face"][j])
                 with ctx.lock:
                     ctx.stat["pred_rej"] += 1
                     ctx.stat["pg"] = ctx.stat.get("pg", 0) + len(bad_pg)

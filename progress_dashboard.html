@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Прогресс генерации</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
 <style>
 :root {
   --bg: #f6f7f9; --card: #ffffff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
@@ -58,6 +67,27 @@ h2 { font-size: 15px; margin: 22px 0 8px; color: var(--muted); font-weight: 600;
   white-space: nowrap; pointer-events: none; display: none; transform: translate(-50%, -100%); margin-top: -8px; }
 .axis { display: flex; justify-content: space-between; color: var(--axis); font-size: 11px; margin-top: -12px; }
 .sum { color: var(--muted); font-size: 12px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+nav a { display: inline-flex; align-items: center; gap: 6px; color: var(--text); text-decoration: none; font-size: 14px; line-height: 1.2;
+  padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+nav a[hidden] { display: none; }
+nav a i { font-style: normal; font-size: 15px; line-height: 1; }
+nav a span { white-space: nowrap; }
+nav a.on { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+@media (max-width: 560px) {                               /* телефон: одна колонка, крупнее касания */
+  main { padding: 12px 10px 28px; }
+  header { gap: 6px 10px; }
+  h1 { font-size: 18px; }
+  nav { margin-left: 0; width: 100%; flex-wrap: nowrap; gap: 4px; }      /* одинаковые кнопки: значок сверху, подпись под ним */
+  nav a { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 0; font-size: 11.5px; letter-spacing: -.2px; }
+  nav a i { font-size: 20px; }
+  nav a span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .meta { width: 100%; }
+  .tiles { grid-template-columns: 1fr; }
+  .tile .big { font-size: 26px; }
+  .card { padding: 10px 12px; }
+  .row .nums { white-space: normal; }
+}
 </style>
 </head>
 <body>
@@ -65,7 +95,9 @@ h2 { font-size: 15px; margin: 22px 0 8px; color: var(--muted); font-weight: 600;
   <header>
     <h1>Прогресс генерации</h1>
     <span class="meta" id="meta">загрузка…</span>
-  </header>
+    <nav><a href="/" class="on"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="#" id="inst" hidden><i>📲</i><span>На экран</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav>
+    <p class="hint" id="ios" hidden>iPhone: внизу Safari нажмите «Поделиться» (квадрат со стрелкой) → «На экран „Домой“» → «Добавить».</p>
+  </header><script src="/nav.js?v=4"></script>
   <h2>Загрузка компьютера</h2>
   <p class="hint">Чем выше синий график — тем сильнее занята эта часть компьютера. Если что-то долго «на пределе», генерации идут медленнее. Наведи на график — покажет время и значение.</p>
   <section id="sys" class="tiles"></section>
@@ -74,6 +106,7 @@ h2 { font-size: 15px; margin: 22px 0 8px; color: var(--muted); font-weight: 600;
   <section id="jobs"></section>
   <h2>Папки за сутки</h2>
   <section id="folders"></section>
+  <p class="hint" id="perf"></p>
 </main>
 <script>
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -86,7 +119,8 @@ function bar(done, target) {
 }
 async function tick() {
   try {
-    const r = await fetch("/api/status", {cache: "no-store"});
+    const r = await fetch("/api/status", {cache: "no-cache"});
+    if (r.status === 401) { location.href = "/login"; return; }   // снаружи: сессия кончилась
     const s = await r.json();
     drawSys(s.sys);
     drawNodes(s.nodes || [], s.now);
@@ -116,7 +150,7 @@ async function tick() {
       const pill = f.redo ? '<span class="pill live">пересобирается</span>' : f.active ? '<span class="pill live">пишется</span>' : "";
       return `<div class="card"><div class="row"><span class="name">${esc(f.name)}${pill}</span>
         <span class="nums">${f.done}${tgt} ${esc(f.kind)}</span></div>
-        <div class="sub">последний файл ${ago(s.now, f.last)}${extra}</div>${bar(f.done, f.target)}</div>`;
+        <div class="sub">последний файл ${ago(s.now, f.last)}${extra}${f.rate ? ` · <b>${f.rate}/мин</b>` : ""}${f.eta_min != null ? ` · до конца ~${Math.ceil(f.eta_min)} мин` : ""}</div>${bar(f.done, f.target)}</div>`;
     }).join("") : `<div class="empty">за сутки ничего</div>`;
   } catch (e) {
     document.getElementById("meta").textContent = "нет связи с progress_server.py";
@@ -130,6 +164,9 @@ const TILES = [
   {id: "gpu", title: "Видеокарта", what: "собирает и читает видео",
    pct: h => h.gpu == null ? null : Math.max(h.gpu, h.enc, h.dec), show: h => `${Math.round(Math.max(h.gpu, h.enc, h.dec))} %`,
    det: h => h.gpu == null ? "нет данных" : `сборка ${Math.round(h.enc)} % · чтение ${Math.round(h.dec)} % · ${Math.round(h.temp)}°`},
+  {id: "igpu", title: "Встроенная графика", what: "Intel в процессоре: второй сборщик видео (Quick Sync)",
+   pct: h => h.igv == null ? null : Math.max(h.igv, h.ig3d), show: h => `${Math.round(Math.max(h.igv, h.ig3d))} %`,
+   det: h => `видео ${Math.round(h.igv)} % · масштаб и слои ${Math.round(h.ig3d)} %`},
   {id: "vram", title: "Память видеокарты", what: "больше 6 ГБ — риск зависания",
    pct: (h, s) => h.vram == null ? null : 100 * h.vram / s.vram_total,
    show: (h, s) => `${h.vram.toFixed(1)}<small>из ${s.vram_total} ГБ</small>`, det: () => ""},
@@ -266,8 +303,48 @@ function drawNodes(list, now) {
   });
 }
 window.addEventListener("resize", () => Object.keys(G).forEach(drawGroup));
+if (location.port !== "8767") document.getElementById("out").hidden = false;   // «Выйти» — только во входе с паролем
+// «На главный экран»: Android/Chrome — системное окно установки; iPhone — подсказка, как добавить через «Поделиться»
+(() => {
+  const btn = document.getElementById("inst"), tip = document.getElementById("ios");
+  const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone;   // уже открыто как значок
+  if (app || location.port === "8767") return;
+  let ask = null;
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; btn.hidden = false; });
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) btn.hidden = false;
+  btn.onclick = async e => {
+    e.preventDefault();
+    if (ask) { ask.prompt(); await ask.userChoice; ask = null; btn.hidden = true; }
+    else tip.hidden = !tip.hidden;
+  };
+})();
+
+// свежие данные: сразу, когда вернулись в приложение/на вкладку или появилась сеть; в фоне не спрашиваем
+function onBack(f){let last=0;const go=()=>{if(document.hidden||Date.now()-last<800)return;last=Date.now();f()};
+  document.addEventListener("visibilitychange",go);addEventListener("focus",go);addEventListener("online",go);
+  addEventListener("pageshow",e=>{if(e.persisted)go()})}
 tick();
-setInterval(tick, 4000);
+// пока палец на экране или только что выделен текст — не перерисовываем: с телефона можно выделить и скопировать
+let tHeld=false,tUp=0,selT=0;addEventListener("touchstart",()=>{tHeld=true},{passive:true});
+for(const ev of ["touchend","touchcancel"])addEventListener(ev,()=>{tHeld=false;tUp=Date.now()},{passive:true});
+document.addEventListener("selectionchange",()=>{selT=Date.now()});
+const holdDraw=()=>tHeld||Date.now()-tUp<700||(!getSelection().isCollapsed&&Date.now()-selT<60000);
+setInterval(() => { if (!document.hidden && !holdDraw()) tick(); }, 1500);   // юзер 21.12: «прогресс не самый свежий»
+onBack(() => { if (!holdDraw()) tick(); });
+// скорость самого дашборда (21.12): ответ страницам, возраст данных, время расчёта у рабочего процесса
+async function perfRow() {
+  try {
+    const j = await (await fetch("/api/dash_perf", {cache: "no-store"})).json(), v = Object.values(j.api || {});
+    const p50 = Math.max(0, ...v.map(x => x.p50 || 0)), mx = Math.max(0, ...v.map(x => x.max || 0));
+    const age = Math.max(0, ...v.map(x => x.age || 0)), calc = Math.max(0, ...v.map(x => x.calc_ms || 0));
+    document.getElementById("perf").textContent = `⚡ Дашборд: ответ страницам — обычно ${p50 < 1 ? "< 1" : Math.round(p50)} мс` +
+      ` (самый долгий за 10 мин — ${mx < 1000 ? Math.round(mx) + " мс" : (mx / 1000).toFixed(1) + " с"}) · данные обновлены` +
+      ` ≤ ${Math.round(age)} с назад · расчёт в фоне до ${(calc / 1000).toFixed(1)} с` +
+      (j.worker_ok ? "" : " · ⚠ рабочий процесс перезапускается — показываю последнее");
+  } catch (e) {}
+}
+perfRow(); setInterval(() => { if (!document.hidden) perfRow(); }, 10000);
+addEventListener("dash", e => { if (e.detail.startsWith("/api/status") && !document.hidden && !holdDraw()) tick(); });   // толчок «изменилось» (21.12)
 </script>
 </body>
 </html>

@@ -112,3 +112,6 @@ downloads/*/
 # сцены Blender (десятки МБ)
 *.blend
 *.blend1
+# веса моделей (качаются заново; rvm_resnet50 > 100 МБ — лимит GitHub)
+models/*.torchscript
+models/mediapipe/

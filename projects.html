@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Проекты</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+body{background:#0d1117;color:#e6edf3;font:14px system-ui,sans-serif;margin:0;padding:24px 16px;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.w{max-width:960px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.m{color:#8b949e;font-size:13px}a{color:#58a6ff}
+.c{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 14px;margin-top:10px;min-width:0}
+.top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+input{flex:1;min-width:180px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:9px 10px;font-size:14px}
+.f button,.pr button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:8px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.f button.on,.pr button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.pr{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:4px;scrollbar-width:thin}.pr button{padding:5px 10px;font-size:12px}
+.pr button b{font-weight:400;opacity:.7;margin-left:4px}
+.sum{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}.sum b{font-size:20px;display:block}
+.day{margin:20px 0 2px;color:#8b949e;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.row{cursor:pointer}.row:hover{border-color:#58a6ff}
+.r{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.r>div{min-width:0;flex:1}.r>.st{flex:none}
+.t{font-weight:600;font-size:15px;overflow-wrap:anywhere}.id{color:#79c0ff;margin-right:6px}
+.sn{color:#8b949e;font-size:12.5px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{white-space:nowrap;border-radius:10px;padding:2px 9px;font-size:12px}
+.ok{background:#12361f;color:#56d364}.warn{background:#3b2a10;color:#e3b341}.bad{background:#3c1618;color:#ff7b72}
+.wait{background:#1f2a37;color:#79c0ff}.none{background:#22272e;color:#8b949e}
+.tag{background:#21262d;border-radius:4px;padding:1px 6px;font-size:11px;color:#8b949e;white-space:nowrap}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+nav.tabs a{display:inline-flex;align-items:center;gap:6px;color:#c9d1d9;text-decoration:none;font-size:14px;line-height:1.2;padding:7px 12px;border:1px solid #30363d;border-radius:8px;background:#161b22}
+nav.tabs a[hidden]{display:none}nav.tabs a i{font-style:normal;font-size:15px;line-height:1}nav.tabs a span{white-space:nowrap}
+nav.tabs a:hover{border-color:#58a6ff}nav.tabs a.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+@media (max-width:600px){nav.tabs{margin-left:0;width:100%;flex-wrap:nowrap;gap:4px}
+nav.tabs a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;padding:8px 0;font-size:11.5px;letter-spacing:-.2px}
+nav.tabs a i{font-size:20px}nav.tabs a span{overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+html,body{overflow-x:hidden}
+.back{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:8px 12px;font-size:14px;cursor:pointer;margin-top:12px}
+h2{font-size:19px;margin:14px 0 6px;overflow-wrap:anywhere}h3{font-size:15px;margin:0 0 8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45;margin-top:6px;user-select:text;-webkit-user-select:text}
+.doc{background:#0d1117;border:1px solid #21262d;border-radius:6px;padding:10px 12px;margin-top:8px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cp{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;white-space:nowrap}
+.blk+.blk{border-top:1px solid #21262d;margin-top:12px;padding-top:12px}
+.fr{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #21262d;font-size:13px}
+.fr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.tl{display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px}.tl span{color:#8b949e;display:inline-block;min-width:92px}
+details>summary{cursor:pointer;color:#c9d1d9;font-weight:600;font-size:15px}details[open]>summary{margin-bottom:8px}
+.msg{border-top:1px solid #21262d;padding:8px 0}.msg:first-of-type{border-top:0}
+.rel{display:inline-flex;gap:6px;align-items:center;background:#21262d;border:1px solid #30363d;border-radius:6px;padding:5px 9px;font-size:13px;color:#c9d1d9;text-decoration:none;margin:0 6px 6px 0}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.err{background:#3c1618;color:#ff7b72;border-radius:6px;padding:8px 12px;margin-top:10px}
+.more{display:block;width:100%;margin-top:14px;background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:12px;font-size:14px;cursor:pointer}.more:hover{border-color:#58a6ff}
+@media (max-width:600px){body{padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}h1{font-size:18px}.c{padding:11px}
+.f{display:flex;gap:6px;width:100%}.f button{flex:1;padding:10px 0;font-size:13px}
+.r{flex-direction:column;gap:4px;align-items:stretch}.r>div{width:100%}.r>.st{align-self:flex-start}.back{width:100%;padding:11px}}
+</style></head><body><div class="w">
+<header class="top"><h1>📁 Проекты</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects" class="on"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=4"></script>
+<div id="LIST">
+<div class="m">Все проекты: что спрашивали (ТЗ из чатов и документ ТЗ), тесты и отзывы, сдача на NAS, очередь, переписка и заметки. Нажми на проект — откроется всё по нему.</div>
+<div class="sum" id="SUM"></div>
+<div class="top"><input id="Q" placeholder="поиск: ID, название, любое слово из ТЗ или переписки"><div class="f" id="F">
+<button data-f="all" class="on">все</button><button data-f="work">в работе</button><button data-f="tests">тесты</button><button data-f="done">сдано</button><button data-f="old">старые</button></div></div>
+<div class="pr" id="PR"></div>
+<div id="L"><div class="c m">загружаю проекты…</div></div>
+</div>
+<div id="ONE" hidden></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};
+if(location.port!=="8767")$("out").hidden=false;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const pad=n=>String(n).padStart(2,"0");
+const dt=s=>{if(!s)return"";const d=new Date(s*1000);return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const dd=s=>{if(!s)return"";const d=new Date(s*1000);return `${pad(d.getDate())}.${pad(d.getMonth()+1)}`};
+function dayName(s){if(!s)return"без даты";const d=new Date(s*1000),n=new Date(),y=new Date(n);y.setDate(n.getDate()-1);
+  if(d.toDateString()===n.toDateString())return"сегодня";if(d.toDateString()===y.toDateString())return"вчера";
+  return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}`}
+function dur(a,b){let m=Math.round((b-a)/60);if(m<0)return"";const d=Math.floor(m/1440);m-=d*1440;const h=Math.floor(m/60);m-=h*60;
+  return (d?d+" дн ":"")+(h?h+" ч ":"")+(d?"":m+" мин")}
+const OLD=new Set(["старый проект","упоминается в чатах"]);
+async function copy(text,b){let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch(e){
+  const ta=el("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.append(ta);ta.select();try{ok=document.execCommand("copy")}catch(e){}ta.remove()}
+  const o=b.textContent;b.textContent=ok?"✓ скопировано":"не вышло";setTimeout(()=>b.textContent=o,1500)}
+function cpBtn(text,label="📋 копировать"){const b=el("button","cp",label);b.onclick=e=>{e.stopPropagation();copy(text,b)};return b}
+function linkify(text){const box=el("div","txt");const parts=String(text).split(/(https?:\/\/[^\s<>"'«»]+)/);
+  parts.forEach((p,i)=>{if(i%2){const a=el("a",null,p);a.href=p;a.target="_blank";a.rel="noopener noreferrer";box.append(a)}else box.append(document.createTextNode(p))});return box}
+function badge(p){const s=el("span","st "+(p.cls||"none"),p.status+(p.sub?" · "+p.sub:""));return s}
+
+// ---- список
+let D=null,filt="all",prod="",hit=null,lastT="";
+function match(p,q){if(!q)return true;q=q.toLowerCase();if(hit&&hit.has(p.id))return true;
+  return p.id.includes(q)||p.title.toLowerCase().includes(q)||(p.product||"").toLowerCase().includes(q)||(p.snip||"").toLowerCase().includes(q)}
+function pass(p){if(filt==="work")return p.cls!=="ok"&&!OLD.has(p.status);if(filt==="tests")return p.tests;if(filt==="done")return p.cls==="ok";
+  if(filt==="old")return OLD.has(p.status);return true}
+function row(p){const c=el("div","c row"),r=el("div","r"),l=el("div");l.style.minWidth="0";
+  const t=el("div","t");t.append(el("span","id",p.id),document.createTextNode(p.title));l.append(t);
+  const meta=[];if(p.product)meta.push(p.product);if(p.t_tz)meta.push("ТЗ "+dd(p.t_tz));if(p.t_dl&&p.cls==="ok")meta.push("сдан "+dd(p.t_dl));
+  if(p.count)meta.push(p.count);if(p.n_msg)meta.push(`💬 ${p.n_msg}`);l.append(el("div","m",meta.join(" · ")));
+  if(p.snip)l.append(el("div","sn",p.snip));
+  r.append(l,badge(p));c.append(r);c.onclick=()=>{location.hash=encodeURIComponent(p.id)};return c}
+function render(){if(!D)return;const q=$("Q").value.trim(),now=Date.now()/1000,all=D.projects;
+  const S=$("SUM");S.innerHTML="";
+  [[all.length,"проектов"],[all.filter(p=>p.cls!=="ok"&&!OLD.has(p.status)).length,"в работе"],[all.filter(p=>p.status==="тесты ждут оценки").length,"тесты ждут оценки"],
+   [all.filter(p=>p.cls==="ok"&&now-p.t_dl<7*86400).length,"сдано за 7 дней"]].forEach(([n,t])=>{const d=el("div","m");d.append(el("b",null,n),document.createTextNode(t));S.append(d)});
+  const pc={};all.forEach(p=>{if(p.product)pc[p.product]=(pc[p.product]||0)+1});
+  const PR=$("PR"),sig=JSON.stringify([pc,prod]);if(PR.dataset.sig!==sig){PR.dataset.sig=sig;PR.innerHTML="";
+    const mk=(k,n,lbl)=>{const b=el("button",prod===k?"on":"",lbl);if(n!=null)b.append(el("b",null,n));b.onclick=()=>{prod=prod===k?"":k;render()};PR.append(b)};
+    mk("",null,"все продукты");Object.entries(pc).sort((a,b)=>b[1]-a[1]).forEach(([k,n])=>mk(k,n,k))}
+  const list=all.filter(p=>pass(p)&&(!prod||p.product===prod)&&match(p,q));
+  // страницы по 7 дней (юзер 21.12): сразу — последние 7 дней, «ещё 7 дней» добавляет следующую неделю; поиск — по всем
+  let shown=list,cut=0;
+  if(!q){cut=now-WEEK*weeks;while(list.length&&!list.some(p=>(p.last||0)>=cut)&&list.some(p=>p.last)){weeks++;cut=now-WEEK*weeks}
+    shown=list.filter(p=>(p.last||0)>=cut)}
+  const L=$("L");L.innerHTML="";let last="";
+  if(!list.length)L.append(el("div","c m",q&&hit===null?"ищу…":"ничего не найдено"));
+  for(const p of shown){const d=dayName(p.last);if(d!==last){L.append(el("div","day",d));last=d}L.append(row(p))}
+  const rest=list.length-shown.length;
+  if(rest){const b=el("button","more",`ещё 7 дней ↓  (старше ${weeks*7} дн: ${rest})`);
+    b.onclick=()=>{const old=list.filter(p=>!((p.last||0)>=cut));
+      if(!old.some(p=>p.last))weeks=1e6;else{do{weeks++}while(!old.some(p=>(p.last||0)>=now-WEEK*weeks))}render()};L.append(b)}}
+const WEEK=7*86400;let weeks=1;
+async function load(){const t=await (login(await fetch("/api/projects",{cache:"no-cache"}))).text();
+  if(t===lastT)return;lastT=t;D=JSON.parse(t);if(!$("LIST").hidden)render()}
+let qT=0,qSeq=0;$("Q").oninput=()=>{clearTimeout(qT);const q=$("Q").value.trim();hit=q.length>=3?null:new Set();render();
+  if(q.length<3)return;qT=setTimeout(async()=>{const my=++qSeq;const j=await (login(await fetch("/api/projects?q="+encodeURIComponent(q)))).json();
+    if(my!==qSeq)return;hit=new Set(j.hit||[]);render()},300)};
+document.querySelectorAll("#F button").forEach(b=>b.onclick=()=>{filt=b.dataset.f;weeks=1;document.querySelectorAll("#F button").forEach(x=>x.classList.toggle("on",x===b));render()});
+
+// ---- карточка проекта
+let ONE=null,oneT="",openState={};
+function sec(title){const c=el("div","c");c.append(el("h3",null,title));return c}
+function det(summary,open,key){const d=el("details","c");d.open=key in openState?openState[key]:open;d.ontoggle=()=>{openState[key]=d.open};
+  d.append(el("summary",null,summary));return d}
+function renderOne(j){const O=$("ONE");const y=scrollY;O.innerHTML="";
+  const bk=el("button","back","‹ Все проекты");bk.onclick=()=>{location.hash=""};O.append(bk);
+  if(j.missing){O.append(el("div","c m",`Проекта ${j.id} нет в списке.`));return}
+  const p=j.summary||{id:j.id,title:"",status:"",cls:"none"};
+  const h=el("h2");h.append(el("span","id",p.id),document.createTextNode(p.title));O.append(h);
+  const ch=el("div","chips");if(p.product)ch.append(el("span","tag",p.product));ch.append(badge(p));if(p.count)ch.append(el("span","tag",p.count));O.append(ch);
+  const first=j.tz.length?j.tz[0].t:0,dl=j.delivered.length?Math.max(...j.delivered.map(d=>d.at)):0;
+  if(first&&dl&&dl>first)O.append(el("div","m",`от ТЗ до сдачи: ${dur(first,dl)}`));
+  if(j.cu&&j.cu.id){const c=sec("🔗 Link в ClickUp"),hd=el("div","hd"),m=el("div","m");
+    if(j.cu.ok){m.append(`${j.cu.id} · ${j.cu.status||""} `);if(j.cu.url){const a=el("a",null,"открыть в ClickUp ↗");a.href=j.cu.url;a.target="_blank";a.rel="noopener";m.append(a)}}
+    else m.append(`${j.cu.id} · ${j.cu.err||"ClickUp не ответил"}`);
+    hd.append(m);if(j.cu.link)hd.append(cpBtn(j.cu.link,"📋 копировать"));c.append(hd);
+    if(j.cu.ok)c.append(j.cu.link?linkify(j.cu.link):el("div","m","пусто — сюда пойдут пути на NAS (и Google Drive у IG), когда проект сдадим"));
+    O.append(c)}
+  if(j.timeline.length){const c=sec("🕒 Ход проекта"),tl=el("div","tl");
+    j.timeline.forEach(x=>{const r=el("div");r.append(el("span",null,dt(x.t)),document.createTextNode(x.what));tl.append(r)});c.append(tl);O.append(c)}
+  // ТЗ
+  const tz=sec("📝 ТЗ — что спрашивали");
+  if(!j.tz.length)tz.append(el("div","m","Отдельного сообщения с ТЗ в чатах не нашёл (проект старый или ТЗ было в другом месте). Смотри переписку и заметки ниже."));
+  j.tz.forEach((x,i)=>{const b=el("div","blk"),hd=el("div","hd"),m=el("div","m");
+    m.textContent=`${i?"дополнение · ":""}${dt(x.t)} · чат «${x.chat}»`;
+    if(x.cid){m.append(document.createTextNode(" · "));const a=el("a",null,"открыть чат");a.href="/claude#"+encodeURIComponent(x.cid);m.append(a)}
+    hd.append(m,cpBtn(x.text,"📋 копировать ТЗ"));b.append(hd,linkify(x.text));
+    x.docs.forEach(d=>{const dc=el("div","doc"),dh=el("div","hd"),t=el("div","m");
+      const a=el("a",null,"📄 документ ТЗ (Google Docs)");a.href=d.url;a.target="_blank";a.rel="noopener noreferrer";t.append(a);
+      if(d.ok){t.append(document.createTextNode(` · текст на ${dt(d.t)}`+(d.stale?` (сейчас ${d.stale})`:"")));dh.append(t,cpBtn(d.text,"📋 копировать документ"));dc.append(dh,linkify(d.text))}
+      else{t.append(document.createTextNode(" · "+d.err));dh.append(t);dc.append(dh)}
+      b.append(dc)});
+    tz.append(b)});
+  if(j.tz.some(x=>x.docs.length)){const r=el("button","cp","↻ перечитать документы ТЗ");r.style.marginTop="10px";r.onclick=()=>{r.textContent="читаю…";loadOne(true)};tz.append(r)}
+  O.append(tz);
+  // тесты
+  if(j.tests.length){const c=sec("🧪 Тесты");
+    j.tests.forEach(s=>{const b=el("div","blk"),hd=el("div","hd");
+      const v={yes:["ok","✅ Да, запускай"],no:["bad","❌ Нет, переделать"]}[s.verdict]||["warn","ждут оценки"];
+      const t=el("div");t.append(el("b",null,s.title||s.id));t.append(el("div","m",`${dt(s.t)} · роликов ${s.n_vid}${s.n_car?" · каруселей "+s.n_car:""} · 👍 ${s.up} · 👎 ${s.down}`+(s.sent.length?` · отзыв ушёл в чат ${dt(s.sent[s.sent.length-1])}`:"")));
+      hd.append(t,el("span","st "+v[0],v[1]));b.append(hd);
+      if(s.comment)b.append(linkify("Комментарий: "+s.comment));
+      s.marks.forEach(m=>b.append(el("div","m",`${{up:"👍",down:"👎"}[m.v]||"💬"} ${m.k}${m.c?" — "+m.c:""}`)));
+      const a=el("a",null,"открыть во вкладке «Тесты» →");a.href="/tests#"+encodeURIComponent(s.id);const w=el("div");w.style.marginTop="6px";w.append(a);b.append(w);c.append(b)});
+    O.append(c)}
+  // очередь
+  if(j.queue.length){const c=sec("⏳ Очередь");j.queue.forEach(q=>{const b=el("div","blk");b.append(el("b",null,q.title),el("div","m",`${q.status} · готово ${q.done} из ${q.total}`));
+    if(q.detail)b.append(el("div","txt",q.detail));if(q.left)b.append(el("div","m",q.left));c.append(b)});O.append(c)}
+  // сдача
+  if(j.delivered.length||j.nas_other.length){const c=sec("✅ Сдача на NAS");
+    const SN={ok:"✓",taken:"✓ забрали",gone:"✓ убрали с NAS",writing:"копируется",count:"считаю…",short:"⚠ не хватает",less:"⚠ меньше",bad:"⚠ битые",missing:"❌ нет на NAS"};
+    const fr=f=>{const r=el("div","fr");r.append(el("span","nm",f.name),el("span",null,`${f.n||f.target||""}${f.target&&f.n&&f.n!==f.target?" / "+f.target:""} ${SN[f.state]||""}`));
+      if(f.extra)r.append(el("span","tag","добор"));r.append(cpBtn(f.path,"📋"));return r};
+    j.delivered.forEach(d=>{const b=el("div","blk");b.append(el("b",null,d.title),el("div","m",`сдан ${dt(d.at)}`+(d.samples?` · примеров ${d.samples}`:"")));
+      d.folders.forEach(f=>b.append(fr(f)));c.append(b)});
+    if(j.nas_other.length){const b=el("div","blk");b.append(el("div","m","папки на NAS без отчёта о сдаче"));j.nas_other.forEach(f=>b.append(fr(f)));c.append(b)}
+    const a=el("a",null,"▶ примеры и подробности — во вкладке «Сдано» →");a.href="/done#"+encodeURIComponent(j.id);const w=el("div");w.style.marginTop="8px";w.append(a);c.append(w);
+    O.append(c)}
+  // связанные
+  if(j.related.length){const c=sec("🔗 Связанные проекты (упомянуты в ТЗ)");
+    j.related.forEach(r=>{const a=el("a","rel");a.href="#"+encodeURIComponent(r.id);a.append(el("span","id",r.id),document.createTextNode(r.title.slice(0,60)),el("span","st "+r.cls,r.status));c.append(a)});O.append(c)}
+  // переписка
+  if(j.n_msgs){const d=det(`💬 Переписка по проекту (${j.n_msgs})`,j.n_msgs<=3,"msgs:"+j.id);
+    if(j.n_msgs>j.msgs.length)d.append(el("div","m",`показаны последние ${j.msgs.length}`));
+    j.msgs.slice().reverse().forEach(m=>{const b=el("div","msg"),hd=el("div","hd"),t=el("div","m",`${dt(m.t)} · чат «${m.chat}»${m.kind?" · "+m.kind:""}`);
+      hd.append(t,cpBtn(m.text,"📋"));b.append(hd,linkify(m.text+(m.cut?"\n…(обрезано)":"")));d.append(b)});O.append(d)}
+  // заметки и скрипты
+  if(j.notes.length){const d=det(`🧠 Заметки Клода (${j.notes.length})`,false,"notes:"+j.id);
+    j.notes.forEach(n=>{const b=el("div","blk");b.append(el("div","m mono",n.name),el("div","txt",n.desc));if(n.body)b.append(el("div","txt",n.body));d.append(b)});O.append(d)}
+  if(j.scripts.length){const c=sec("🛠 Скрипты сборки");j.scripts.forEach(s=>c.append(el("div","mono",s)));O.append(c)}
+  scrollTo(0,y)}
+let oneSeq=0;
+async function loadOne(fresh){const id=decodeURIComponent(location.hash.slice(1));if(!id)return;const my=++oneSeq;
+  const t=await (login(await fetch("/api/projects/one?id="+encodeURIComponent(id)+(fresh?"&fresh=1":""),{cache:"no-cache"}))).text();
+  if(my!==oneSeq||decodeURIComponent(location.hash.slice(1))!==id)return;
+  if(t===oneT&&!fresh)return;oneT=t;ONE=JSON.parse(t);renderOne(ONE)}
+function route(){const id=decodeURIComponent(location.hash.slice(1));
+  if(id){$("LIST").hidden=true;$("ONE").hidden=false;if(!ONE||ONE.id!==id){$("ONE").innerHTML="";const bk=el("button","back","‹ Все проекты");bk.onclick=()=>{location.hash=""};
+      $("ONE").append(bk,el("div","c m","загружаю проект…"));oneT="";scrollTo(0,0)}loadOne(false)}
+  else{$("ONE").hidden=true;$("LIST").hidden=false;ONE=null;oneT="";render();scrollTo(0,listY)}}
+let listY=0;addEventListener("scroll",()=>{if(!$("LIST").hidden)listY=scrollY},{passive:true});
+addEventListener("hashchange",route);
+
+// свежие данные: каждые 30 с и сразу при возвращении; пока палец на экране или выделен текст — не перерисовываем
+function onBack(f){let last=0;const go=()=>{if(document.hidden||Date.now()-last<800)return;last=Date.now();f()};
+  document.addEventListener("visibilitychange",go);addEventListener("focus",go);addEventListener("online",go);
+  addEventListener("pageshow",e=>{if(e.persisted)go()})}
+let tHeld=false,tUp=0,selT=0;addEventListener("touchstart",()=>{tHeld=true},{passive:true});
+for(const ev of ["touchend","touchcancel"])addEventListener(ev,()=>{tHeld=false;tUp=Date.now()},{passive:true});
+document.addEventListener("selectionchange",()=>{selT=Date.now()});
+const holdDraw=()=>tHeld||Date.now()-tUp<700||(!getSelection().isCollapsed&&Date.now()-selT<60000);
+const tick=()=>{if(document.hidden||holdDraw())return;if($("ONE").hidden)load();else loadOne(false)};
+load().then(route);setInterval(tick,30000);onBack(tick);
+addEventListener("dash",e=>{if(e.detail.startsWith("/api/projects"))tick()});   // толчок «изменилось» (21.12)
+</script></body></html>

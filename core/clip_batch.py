@@ -34,8 +34,17 @@ def decode(path: Path, band: tuple[int, int], w: int = 1080, q: int = 8,
     bw, bh = size or (w // q, (y1 - y0) // q)
     with __import__("tempfile").TemporaryDirectory() as td:
         g, h = Path(td) / "g.raw", Path(td) / "h.raw"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-threads", "4", "-i", str(path), "-filter_complex",
-                        f"[0:v]split=2[a][b];[a]crop={w}:{y1 - y0}:0:{y0},scale={bw}:{bh}:flags=area,format=gray[g];"
+        # CB_HWDEC=1 (18.11, Матрёшка): распаковка видеодекодером, кадры в обычную память — процессором здесь уходило
+        # 4,5 ядра на ролик (h264 1080×1920), и партия упиралась в процессор при свободной видеокарте
+        if __import__("os").environ.get("CB_HWDEC") == "1" and (y1 - y0) % 4 == 0 and y0 % 4 == 0:
+            # кадр уменьшается в распаковщике видеокарты до 1/4 (270×480): уменьшение 1080×1920 на процессоре ело
+            # 1,4 ядра на ролик даже при распаковке видеокартой (замер 18.11)
+            from core import gpu_ffmpeg as _G
+            inp, cw_, y0_, ch_ = _G.gpu_input(path, resize=(w // 4, 480)), w // 4, y0 // 4, (y1 - y0) // 4
+        else:
+            inp, cw_, y0_, ch_ = ["-threads", "4", "-i", str(path)], w, y0, y1 - y0
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *inp, "-filter_complex",
+                        f"[0:v]split=2[a][b];[a]crop={cw_}:{ch_}:0:{y0_},scale={bw}:{bh}:flags=area,format=gray[g];"
                         f"[b]scale=17:16:flags=area,format=gray[h]",
                         "-map", "[g]", "-f", "rawvideo", str(g), "-map", "[h]", "-f", "rawvideo", str(h)], capture_output=True)
         G_ = np.fromfile(g, np.uint8).reshape(-1, bh, bw).astype(np.float32)

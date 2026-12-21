@@ -1,0 +1,46 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Hook,Georgia,58,&H00FFFFFF,&H000000FF,&HB0000000,&H00000000,0,1,0,0,100,100,0,0,1,2,1,8,140,140,0,1
+Style: Sub,Georgia,52,&H00FFFFFF,&H000000FF,&HC0000000,&H00000000,0,1,0,0,100,100,0,0,1,2,1,2,140,140,0,1
+Style: HookBox,Georgia,58,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,1,0,0,100,100,0,0,3,14,0,8,140,140,0,1
+Style: SubBox,Georgia,52,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,1,0,0,100,100,0,0,3,12,0,5,140,140,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.40,HookBox,,0,0,0,,{\an8\pos(540,228)}She's alone with\Nher husband's father
+Dialogue: 0,0:00:00.41,0:00:01.84,Sub,,0,0,0,,{\an2\pos(540,1470)}I was betraying him.
+Dialogue: 0,0:00:02.31,0:00:03.97,Sub,,0,0,0,,{\an2\pos(540,1470)}And yet my body\Nwanted it.
+Dialogue: 0,0:00:07.44,0:00:08.41,Sub,,0,0,0,,{\an2\pos(540,1470)}With enough practice,
+Dialogue: 0,0:00:08.41,0:00:09.61,Sub,,0,0,0,,{\an2\pos(540,1470)}you could do it too, Jack.
+Dialogue: 0,0:00:09.71,0:00:10.84,Sub,,0,0,0,,{\an2\pos(540,1470)}We can talk\Nabout me later.
+Dialogue: 0,0:00:11.21,0:00:11.67,Sub,,0,0,0,,{\an2\pos(540,1470)}Dad,
+Dialogue: 0,0:00:12.04,0:00:12.64,Sub,,0,0,0,,{\an2\pos(540,1470)}teach Emma.
+Dialogue: 0,0:00:12.67,0:00:13.97,Sub,,0,0,0,,{\an2\pos(540,1470)}Since Jack insists,
+Dialogue: 0,0:00:14.17,0:00:15.14,Sub,,0,0,0,,{\an2\pos(540,1470)}I'll teach you.
+Dialogue: 0,0:00:15.14,0:00:16.51,Sub,,0,0,0,,{\an2\pos(540,1470)}But when you're with me,
+Dialogue: 0,0:00:16.51,0:00:18.54,Sub,,0,0,0,,{\an2\pos(540,1470)}you do exactly as I say.
+Dialogue: 0,0:00:18.84,0:00:19.74,Sub,,0,0,0,,{\an2\pos(540,1470)}He said yes.
+Dialogue: 0,0:00:20.17,0:00:22.34,Sub,,0,0,0,,{\an2\pos(540,1470)}The heat of those huge hands\Non my waist
+Dialogue: 0,0:00:22.34,0:00:24.07,Sub,,0,0,0,,{\an2\pos(540,1470)}burned hotter than\Nthe Hawaiian sun.
+Dialogue: 0,0:00:24.84,0:00:27.01,Sub,,0,0,0,,{\an2\pos(540,1470)}I'll tow you! Dad,
+Dialogue: 0,0:00:27.04,0:00:28.27,Sub,,0,0,0,,{\an2\pos(540,1470)}take good care of Emma!
+Dialogue: 0,0:00:29.18,0:00:30.41,Sub,,0,0,0,,{\an2\pos(540,1470)}He scared me.
+Dialogue: 0,0:00:30.71,0:00:32.60,Sub,,0,0,0,,{\an2\pos(540,1470)}I prayed Jack\Nwould turn around.
+Dialogue: 0,0:00:32.76,0:00:34.39,Sub,,0,0,0,,{\an2\pos(540,1470)}I was so lost\Nin the feeling
+Dialogue: 0,0:00:34.93,0:00:35.44,Sub,,0,0,0,,{\an2\pos(540,1470)}I didn't notice\NVictor's hand
+Dialogue: 0,0:00:36.62,0:00:38.72,Sub,,0,0,0,,{\an2\pos(540,1470)}My hips slammed\Nstraight into his
+Dialogue: 0,0:00:38.70,0:00:40.47,Sub,,0,0,0,,{\an2\pos(540,1470)}I leaned back until\Nthere wasn't even
+Dialogue: 0,0:00:40.47,0:00:42.40,Sub,,0,0,0,,{\an2\pos(540,1470)}a sliver of space\Nbetween us.
+Dialogue: 0,0:00:42.87,0:00:44.40,Sub,,0,0,0,,{\an2\pos(540,1470)}I squeezed my thighs\Ntogether,
+Dialogue: 0,0:00:44.40,0:00:46.33,Sub,,0,0,0,,{\an2\pos(540,1470)}and rubbed lightly\Nagainst his hardness
+Dialogue: 0,0:00:47.63,0:00:49.17,Sub,,0,0,0,,{\an2\pos(540,1470)}fighting the urge to moan.
+Dialogue: 0,0:00:50.06,0:00:50.76,Sub,,0,0,0,,{\an2\pos(540,1470)}Why'd you stop?
+Dialogue: 0,0:00:56.33,0:00:57.19,Sub,,0,0,0,,{\an2\pos(540,1470)}So wet...
+Dialogue: 0,0:00:57.59,0:00:58.70,Sub,,0,0,0,,{\an2\pos(540,1470)}What would my son think\Nif he knew?

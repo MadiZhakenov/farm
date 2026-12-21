@@ -26,6 +26,7 @@ import build_dad_trucker_video as V  # noqa: E402
 import qa_batch as Q  # noqa: E402  (tick — прогресс для дашборда)
 
 WORK = ROOT / "output" / "_work" / "dad_trucker_video"
+FIXED_MODE = False                                       # --fixed: партия 2, слайды ровно (build_dad_trucker_video --music)
 
 
 def frames(f: Path) -> np.ndarray:
@@ -36,7 +37,11 @@ def frames(f: Path) -> np.ndarray:
 
 def check(job: tuple[Path, float]) -> tuple[Path, list[str], list[np.ndarray]]:
     f, start = job
-    b0 = next(b for b in V.STARTS if abs(V.BEATS[b] - start) < 0.01)
+    if FIXED_MODE:                                       # партия 2: слайды ровно по SLIDE_S, старт звука — секунды
+        V.FIXED = {"music": None, "slide": V.SLIDE_S, "last": V.LAST_S}
+        b0 = start
+    else:
+        b0 = next(b for b in V.STARTS if abs(V.BEATS[b] - start) < 0.01)
     _, ends, total = V.timing(b0)
     errs = []
     fr = frames(f)
@@ -66,7 +71,9 @@ def check(job: tuple[Path, float]) -> tuple[Path, list[str], list[np.ndarray]]:
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    dirs = [Path(x) for x in sys.argv[1:]]
+    global FIXED_MODE
+    FIXED_MODE = "--fixed" in sys.argv                   # партия 2 (--music): не под бит
+    dirs = [Path(x) for x in sys.argv[1:] if x != "--fixed"]
     start_of = {}
     for ln in (WORK / "batch.log").read_text(encoding="utf-8", errors="replace").splitlines():
         p = ln.split()

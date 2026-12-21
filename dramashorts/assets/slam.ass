@@ -1,0 +1,23 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Hook,Georgia,58,&H00FFFFFF,&H000000FF,&HB0000000,&H00000000,0,1,0,0,100,100,0,0,1,2,1,8,140,140,0,1
+Style: Sub,Georgia,52,&H00FFFFFF,&H000000FF,&HC0000000,&H00000000,0,1,0,0,100,100,0,0,1,2,1,2,140,140,0,1
+Style: HookBox,Georgia,58,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,1,0,0,100,100,0,0,3,14,0,8,140,140,0,1
+Style: SubBox,Georgia,52,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,1,0,0,100,100,0,0,3,12,0,5,140,140,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:03.40,HookBox,,0,0,0,,{\an8\pos(540,228)}His rival is now\Nhis stepbrother
+Dialogue: 0,0:00:00.20,0:00:02.25,SubBox,,0,0,0,,{\an5\pos(540,960)}Shut up! Get off me!
+Dialogue: 0,0:00:05.90,0:00:07.05,SubBox,,0,0,0,,{\an5\pos(540,960)}You must be great in bed.
+Dialogue: 0,0:00:09.60,0:00:10.50,SubBox,,0,0,0,,{\an5\pos(540,960)}All right.
+Dialogue: 0,0:00:17.40,0:00:18.85,SubBox,,0,0,0,,{\an5\pos(540,960)}You're playing\Nwith fire, baby.
+Dialogue: 0,0:00:19.31,0:00:19.93,SubBox,,0,0,0,,{\an5\pos(540,960)}Shut up.
+Dialogue: 0,0:00:20.49,0:00:21.15,SubBox,,0,0,0,,{\an5\pos(540,960)}You came onto me.

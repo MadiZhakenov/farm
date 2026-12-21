@@ -1,0 +1,26 @@
+{
+ "cpu_logical": 20,
+ "cpu_physical": 12,
+ "ram_gb": 40,
+ "gpu": "NVIDIA GeForce RTX 3070, 8192 MiB",
+ "nvenc_fps": {
+  "p1x1": 252,
+  "p1x2": 620,
+  "p1x3": 640,
+  "p4x1": 338,
+  "p4x2": 368,
+  "p4x3": 381
+ },
+ "pipe_yuv_fps": {
+  "1": 547,
+  "2": 650,
+  "3": 671,
+  "4": 687
+ },
+ "nvdec_fps_1080x1920": 572,
+ "engine": {
+  "encoders": 4,
+  "preset": "p1",
+  "note": "число кодировщиков = лучший замер канала python→NVENC"
+ }
+}

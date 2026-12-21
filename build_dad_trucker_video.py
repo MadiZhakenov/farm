@@ -40,8 +40,17 @@ STARTS = [4, 5, 6, 7, 8]                                # индекс доли 
 SWIPE = 0.32                                            # длительность свайпа, ease-out (палец толкает и отпускает)
 
 
-def timing(b0: int) -> tuple[float, list[float], float]:
+# Партия 2 (19.11, 100 TT + 100 YT): песня с Pixabay, слайды листаются ровно, НЕ под бит (юзер: «под бит не нужно»).
+# --music включает этот режим: старт звука — секунды (свой у каждого видео), а не номер доли.
+FIXED: dict | None = None                               # {"music": Path, "slide": с, "last": с}
+SLIDE_S, LAST_S = 2.35, 3.2                             # 6 слайдов по 2,35 с + последний (App Store) 3,2 с = 17,3 с
+
+
+def timing(b0) -> tuple[float, list[float], float]:
     """Старт звука, концы 6 свайпов (каждые 2 доли) и длина видео (3 доли после последнего свайпа — карточка App Store)."""
+    if FIXED:
+        ends = [round(FIXED["slide"] * j, 3) for j in range(1, 7)]
+        return float(b0), ends, round(round((ends[-1] + FIXED["last"]) * FPS) / FPS, 3)
     ss = BEATS[b0] - 0.05
     ends = [round(BEATS[b0 + 2 * j] - ss, 3) for j in range(1, 7)]
     return ss, ends, round(round((BEATS[b0 + 15] - ss) * FPS) / FPS, 3)
@@ -99,7 +108,10 @@ def xexpr(k: int, ends: list[float], total: float) -> tuple[str, float, float]:
     return e, a_in, min(a_out + SWIPE, total + 1)
 
 
-def render(picks: list[Path], seed: int, b0: int, out: Path, work: Path) -> Path:
+def render(picks: list[Path], seed: int, b0, out: Path, work: Path, fixed: dict | None = None) -> Path:
+    global FIXED
+    if fixed:                                           # процессы пула не видят FIXED из main
+        FIXED = fixed
     rng = random.Random(seed)
     SS, ends, TOTAL = timing(b0)
     fr = work / f"{out.parent.name}_{out.stem}"           # своя папка у TT и YT с одним номером
@@ -127,9 +139,10 @@ def render(picks: list[Path], seed: int, b0: int, out: Path, work: Path) -> Path
                       f"crop=w={W}:h={H}:y=0:x='floor({W}*(1-pow(1-n/{m},3))/2)*2'[T{k}]")
             segs.append(f"[T{k}]")
     fc.append("".join(segs) + f"concat=n={len(segs)}:v=1:a=0[v]")
-    ins += ["-ss", f"{SS:.2f}", "-t", f"{TOTAL + 0.3:.2f}", "-i", str(MUSIC)]
+    ins += ["-ss", f"{SS:.2f}", "-t", f"{TOTAL + 0.3:.2f}", "-i", str(FIXED["music"] if FIXED else MUSIC)]
     fc.append(f"[7:a]atrim=0:{TOTAL:.3f},asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo,"
-              f"loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.15,afade=t=out:st={TOTAL - 0.8:.3f}:d=0.8[a]")
+              f"loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=in:d=0.15,afade=t=out:st={TOTAL - 0.8:.3f}:d=0.8,"
+              f"aresample=44100[a]")                      # loudnorm отдаёт 96 кГц — часть плееров молчит
     script = fr / "graph.txt"
     script.write_text(";\n".join(fc), encoding="utf-8")
     subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex_script", str(script), "-map", "[v]", "-map", "[a]",
@@ -154,23 +167,40 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=7705)
     ap.add_argument("--suffix", default="1")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--pool", type=Path, default=D.SL, help="папка с s1..s7 (партия 2: output/dad_trucker_slides/v2)")
+    ap.add_argument("--music", type=Path, help="партия 2: песня; слайды листаются ровно, не под бит")
+    ap.add_argument("--music-from", type=float, default=9.5, help="звук стартует не раньше (с) — до этого тихое вступление")
+    ap.add_argument("--name", default="inspoy_dad_trucker_video", help="начало имени папок TT/YT")
+    ap.add_argument("--shard", default="0/1", help="r/k — только видео с позиции % k == r (вторая машина)")
     a = ap.parse_args()
-    pools = [sorted((D.SL / f"s{k}").glob("*.jpg")) for k in range(1, 8)]
+    global FIXED
+    if a.music:
+        FIXED = {"music": a.music, "slide": SLIDE_S, "last": LAST_S}
+    pools = [sorted((a.pool / f"s{k}").glob("*.jpg")) for k in range(1, 8)]
+    if not all(pools):
+        raise SystemExit(f"нет фото в {[f's{k + 1}' for k, p in enumerate(pools) if not p]} ({a.pool})")
     prng = random.Random(a.seed)
     combos = list(itertools.product(*[range(len(p)) for p in pools]))
     prng.shuffle(combos)
     used: dict = {}
     total_n = a.tt + a.yt if (a.tt or a.yt) else a.n
     rows = []
+    if FIXED:                                           # старты звука равномерно по песне, у каждого видео свой
+        mdur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                     str(a.music)], capture_output=True, text=True).stdout)
+        span = mdur - timing(0)[2] - 0.5 - a.music_from
+        starts = [round(a.music_from + span * (i + prng.random()) / total_n, 2) for i in range(total_n)]
+        prng.shuffle(starts)
     for i in range(1, total_n + 1):                     # сочетание с наименее использованными кадрами
         best = min(combos[:3000], key=lambda c: (sum(used.get((k, j), 0) for k, j in enumerate(c)), prng.random()))
         combos.remove(best)
         for k, j in enumerate(best):
             used[(k, j)] = used.get((k, j), 0) + 1
-        rows.append([i, [pools[k][j] for k, j in enumerate(best)], a.seed * 1000 + i, STARTS[(i - 1) // 2 % len(STARTS)]])
+        rows.append([i, [pools[k][j] for k, j in enumerate(best)], a.seed * 1000 + i,
+                     starts[i - 1] if FIXED else STARTS[(i - 1) // 2 % len(STARTS)]])
     jobs = []                                           # (папка, номер в папке, строка плана)
     if a.tt or a.yt:
-        tt, yt = ROOT / "output" / f"inspoy_dad_trucker_video_TT_{a.tt}", ROOT / "output" / f"inspoy_dad_trucker_video_YT_{a.yt}"
+        tt, yt = ROOT / "output" / f"{a.name}_TT_{a.tt}", ROOT / "output" / f"{a.name}_YT_{a.yt}"
         nt = ny = 0
         for r in rows:                                  # по очереди TT / YT, пока не набрали каждую
             if (r[0] % 2 == 1 and nt < a.tt) or ny >= a.yt:
@@ -185,20 +215,22 @@ def main() -> int:
     work.mkdir(parents=True, exist_ok=True)
     for d in {j[0] for j in jobs}:
         d.mkdir(parents=True, exist_ok=True)
+    sr, sk = (int(x) for x in a.shard.split("/"))
+    jobs = [j for q, j in enumerate(jobs) if q % sk == sr]
     jobs = [j for j in jobs if not (j[0] / f"{j[1]:03d}_{a.suffix}.mp4").exists()]
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(a.jobs) as ex:
-        futs = [ex.submit(render, r[1], r[2], r[3], d / f"{n:03d}_{a.suffix}.mp4", work) for d, n, r in jobs]
+        futs = [ex.submit(render, r[1], r[2], r[3], d / f"{n:03d}_{a.suffix}.mp4", work, FIXED) for d, n, r in jobs]
         bad = []
         for (d, n, r), f in zip(jobs, futs):
             try:
-                print(" ", d.name, f.result().name, [p.name for p in r[1]], "start", BEATS[r[3]], flush=True)
+                print(" ", d.name, f.result().name, [p.name for p in r[1]], "start", r[3] if FIXED else BEATS[r[3]], flush=True)
             except Exception as e:                      # noqa: BLE001 — не роняем партию, недоделанное удаляем
                 (d / f"{n:03d}_{a.suffix}.mp4").unlink(missing_ok=True)
                 bad.append(f"{d.name}/{n:03d}")
                 print("  ОШИБКА", d.name, n, e, flush=True)
     plan = [[r[0], [p.name for p in r[1]], r[2], r[3]] for r in rows]
-    (work / f"plan_{'tt%d_yt%d' % (a.tt, a.yt) if (a.tt or a.yt) else a.out.name}.json").write_text(
+    (work / f"plan_{a.name}_{'tt%d_yt%d' % (a.tt, a.yt) if (a.tt or a.yt) else a.out.name}.json").write_text(
         json.dumps(plan, indent=1), encoding="utf-8")
     if bad:
         print("не собрались (перезапусти ту же команду — доделает только их):", bad)
