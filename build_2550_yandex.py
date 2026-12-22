@@ -383,7 +383,11 @@ def one(j: dict) -> bool:
     Wr = sys.modules.get("wrap_2417")                  # только путь видеокарты снимает кадры при сборке
     thumbs = Wr.THUMBS.pop(threading.get_ident(), None) if Wr else None
     ad_thumbs = Wr.AD_THUMBS.pop(threading.get_ident(), None) if Wr else None
-    music_bed(raw, fin, j["track"], ss=float(j["ss"]))
+    # без своей музыки: в рекламах ES YA уже есть музыка, вместе играли две (юзер 22.12) — только громкость −14 LUFS
+    from core import gpu_ffmpeg as G
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-map", "0:v", "-map", "0:a", "-c:v", "copy",
+                    "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100", "-c:a", "aac", "-b:a", "192k", *G.CLEAN,
+                    str(fin)], check=True)
     raw.unlink(missing_ok=True)
     err = check(j, fin, want, thumbs, ad_thumbs)
     if err:

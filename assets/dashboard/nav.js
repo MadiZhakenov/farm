@@ -77,6 +77,23 @@ body .hb nav a span{white-space:nowrap;overflow:visible;max-width:none}`;
   const orig = window.fetch.bind(window);
   const seen = new Set();
   const SKIP = /^\/api\/(events|dash_perf)/;
+  // Страницу обновили (F5, Ctrl+Shift+R, «обновить» в браузере) — юзер 22.12: «при обновлении страницы обновлять данные».
+  // Сразу показываем, что есть, и тут же берём каждые данные страницы заново, мимо памяти сервера (fresh=1: ClickUp, NAS,
+  // документ ТЗ). Обычное открытие и автообновление — как раньше, по своему времени.
+  const nt = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+  const reloaded = !!nt && nt.type === "reload";
+  let left = 0, bar = null;
+  const busy = (d) => {
+    left += d;
+    if (!bar && left > 0) {
+      bar = document.createElement("div");
+      bar.id = "dashbar";
+      bar.style.cssText = "position:fixed;left:0;top:env(safe-area-inset-top,0px);height:3px;width:35%;background:#58a6ff;z-index:2000;border-radius:2px;pointer-events:none";
+      document.body.append(bar);
+      if (bar.animate) bar.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(300%)" }], { duration: 1100, iterations: Infinity });
+    }
+    if (bar && left <= 0) { bar.remove(); bar = null; }
+  };
   window.__dashFetch = true;
   window.fetch = (input, init) => {
     const method = ((init && init.method) || "GET").toUpperCase();
@@ -96,6 +113,13 @@ body .hb nav a span{white-space:nowrap;overflow:visible;max-width:none}`;
     if (seen.has(key)) return net;
     seen.add(key);
     const cached = localStorage.getItem("dc:" + key);
+    if (reloaded && performance.now() < 15000) {
+      busy(1);
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
+      net.catch(() => {}).then(() => orig(key + (url.search ? "&" : "?") + "fresh=1", { cache: "no-store", signal: ac.signal }))
+        .then((res) => { store(res); if (res.ok) window.dispatchEvent(new CustomEvent("dash", { detail: key })); })
+        .catch(() => {}).then(() => { clearTimeout(to); busy(-1); });
+    }
     if (cached == null) return net;
     net.then((res) => res.ok && res.clone().text().then((t) => {
       if (t !== cached) window.dispatchEvent(new CustomEvent("dash", { detail: key }));

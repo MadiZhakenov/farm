@@ -21,6 +21,13 @@ self.addEventListener("fetch", (e) => {
       if (res.ok && !res.redirected && res.type === "basic") cache.put(key, res.clone());
       return res;
     });
+    // F5 / Ctrl+Shift+R — сначала новая страница с сервера; молчит 3 с или ошибка — прежняя из памяти (22.12)
+    if (hit && page && (r.isReloadNavigation || r.cache === "reload" || r.cache === "no-cache")) {
+      const spare = hit.clone();
+      const good = net.then((res) => (res.ok || res.type === "opaqueredirect" ? res : hit)).catch(() => hit);
+      e.waitUntil(good);
+      return Promise.race([good, new Promise((ok) => setTimeout(() => ok(spare), 3000))]);
+    }
     if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
     return net;
   })());

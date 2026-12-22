@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import os
 import json
 import math
 import queue
@@ -269,7 +270,11 @@ class FrameReader:
             cmd += ["-t", f"{dur + 0.5:.3f}"]
         cmd += ["-i", str(path), "-vf", vf, "-f", "rawvideo", "-pix_fmt", "nv12", "-"]
         self.n = w * h * 3 // 2
-        self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=self.n * 4)
+        if os.environ.get("W2417_TCP") != "1":
+            self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=self.n * 4)
+        else:                                          # кадры по TCP: труба Windows ~60 МБ/с (core/tcp_io.py, 22.12)
+            from core import tcp_io
+            self.p = tcp_io.PopenOut(cmd, stderr=subprocess.DEVNULL)
         self.ring = PinRing(self.n)
         self.last = None
         self.keep: list | None = None
@@ -334,7 +339,11 @@ class Writer:
     def __init__(self, out: Path):
         self.p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "nv12", "-s", f"{W}x{H}",
                                    "-r", str(FPS), "-i", "-", "-c:v", "h264_nvenc", "-preset", "p1", "-bf", "0", "-rc", "vbr",
-                                   "-cq", "20", "-maxrate", "14M", "-bufsize", "28M", "-f", "h264", str(out)], stdin=subprocess.PIPE)
+                                   "-cq", "20", "-maxrate", "14M", "-bufsize", "28M", "-f", "h264", str(out)], stdin=subprocess.PIPE) \
+            if os.environ.get("W2417_TCP") != "1" else __import__("core.tcp_io", fromlist=["x"]).PopenIn(
+                ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "nv12", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                 "-c:v", "h264_nvenc", "-preset", "p1", "-bf", "0", "-rc", "vbr", "-cq", "20", "-maxrate", "14M", "-bufsize", "28M",
+                 "-f", "h264", str(out)])
         self.q: queue.Queue = queue.Queue(maxsize=8)
         self.th_: list = []
         self.th = threading.Thread(target=self._run, daemon=True)

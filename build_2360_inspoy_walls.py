@@ -314,7 +314,8 @@ def grade(v: dict) -> str:
 def finish(v: dict) -> str:
     out = []
     if v["grain"]:
-        out.append(f"noise=alls={v['grain']}:allf=t")
+        # noise на gbrp (после colorbalance) при ширине 1080 оставляет справа полосу 8 px мусора (2549, 22.12) → сначала yuv
+        out.append(f"format=yuv420p,noise=alls={v['grain']}:allf=t")
     if v["vig"]:
         out.append("vignette=PI/5")
     return ("," + ",".join(out)) if out else ""

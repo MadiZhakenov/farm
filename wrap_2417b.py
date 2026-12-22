@@ -6,6 +6,7 @@
 (wrap_2417.THUMBS / AD_THUMBS), как и раньше."""
 from __future__ import annotations
 
+import os
 import math
 import queue
 import subprocess
@@ -115,7 +116,11 @@ class Writer:
         self.p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "nv12", "-s", f"{W}x{H}",
                                    "-r", str(FPS), "-i", "-", "-c:v", "h264_nvenc", "-preset", "p1", "-bf", "0", "-rc", "vbr",
                                    "-cq", "21", "-maxrate", "9M", "-bufsize", "18M", "-f", "h264", str(out)],
-                                  stdin=subprocess.PIPE)
+                                  stdin=subprocess.PIPE) if os.environ.get("W2417_TCP") != "1" else \
+            __import__("core.tcp_io", fromlist=["x"]).PopenIn(
+                ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "nv12", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                 "-c:v", "h264_nvenc", "-preset", "p1", "-bf", "0", "-rc", "vbr", "-cq", "21", "-maxrate", "9M", "-bufsize", "18M",
+                 "-f", "h264", str(out)])   # вход по TCP (core/tcp_io.py); W2417_PIPE=1 — по-старому, трубой
         self.n = W * H * 3 // 2
         self.q: queue.Queue = queue.Queue(maxsize=3)
         self.th_: list = []

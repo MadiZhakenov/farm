@@ -57,7 +57,7 @@ B.T = T
 B.LAY = WORK / "layers"
 B.COUNTS = COUNTS
 B.STYLES = ("stroke",)                                # белый + чёрная обводка, без тени (как 2128/2186/2453)
-GRAIN = ",noise=alls=3:allf=t+u"                      # лёгкое зерно — у каждого кадра свой шум
+GRAIN = ",format=yuv420p,noise=alls=3:allf=t+u"       # лёгкое зерно; noise на gbrp чернит правые 8 px (22.12) → сначала yuv
 B.GRADES = {k: v + GRAIN for k, v in dict(
     B.GRADES, cool="eq=brightness=-0.06:saturation=0.95,colorbalance=rs=-0.02:bs=0.03:bm=0.02",
     soft="eq=brightness=-0.05:contrast=0.93:saturation=0.92:gamma=1.03").items()}

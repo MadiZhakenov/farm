@@ -155,7 +155,7 @@ def wrap(text: str, f, max_w: int) -> list[str]:
 
 def title_img(text: str, px: int, wy: int) -> tuple[Image.Image, tuple]:
     """Белый TikTok Sans Black без плашки над окном (полоса 200…wy−18), мягкая тень (1816)."""
-    top_, bot_ = 200, wy - 18
+    top_, bot_ = 214, wy - 18                               # 214: тень заголовка не выходит выше 200
     while True:
         f = font(px)
         lines = wrap(text, f, 790)
@@ -271,6 +271,27 @@ def plan(rng: random.Random, m: dict, layout: str | None = None) -> dict:
                 sub_up=rng.random() < 0.35, sub_dy=rng.choice([150, 175, 200]))
 
 
+_GAIN: dict = {}
+
+
+def clip_gain(clip: Path) -> str:
+    """Громкость куска к −14 LUFS: усиление считается один раз на кусок (loudnorm на каждом ролике — ~5 с процессора)."""
+    if clip.name not in _GAIN:
+        gp = WORK / "gain.json"
+        g = json.loads(gp.read_text(encoding="utf-8")) if gp.exists() else {}
+        if clip.name not in g:
+            r = subprocess.run(["ffmpeg", "-v", "info", "-nostats", "-i", str(clip), "-vn", "-af", "ebur128=framelog=quiet",
+                                "-f", "null", "-"], capture_output=True, text=True).stderr
+            i_ = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r)[-1])
+            g[clip.name] = round(-14.0 - i_, 2)
+            try:
+                gp.write_text(json.dumps(g, indent=0), encoding="utf-8")
+            except OSError:
+                pass
+        _GAIN[clip.name] = g[clip.name]
+    return f"volume={_GAIN[clip.name]:.2f}dB,alimiter=limit=0.84:level=false,aresample=48000"
+
+
 def render(pp: dict, dest: Path) -> None:
     clip = CLIPS / f"{pp['mid']}.mp4"
     words = json.loads(clip.with_suffix(".words.json").read_text(encoding="utf-8"))
@@ -304,13 +325,13 @@ def render(pp: dict, dest: Path) -> None:
         fc.append("[g0]null[g1]")
     fc += [f"[g1]pad={W}:{H}:0:{wy}:black[b0]",
            f"[1:v]loop=-1:1:0,setpts=N/{FPS}/TB[t]", "[b0][t]overlay=0:0:shortest=1[v0]"]
-    if pp["lay"] == "wide":
+    if LAYOUTS[pp["lay"]]["subs"] == "below":
         top = wy + wh + 36                                   # под окном на чёрном
         lim = min(1540, H)
     else:
         top = wy + wh - pp["sub_dy"]
         lim = min(wy + wh - 10, 1540)
-    k = 0
+    ims = []                                                 # субтитры: одна полоса-поток (concat картинок), один overlay
     for i, (a, b, txt) in enumerate(subs):
         if pp.get("sub_up"):
             txt = txt.upper()
@@ -322,27 +343,45 @@ def render(pp: dict, dest: Path) -> None:
             im = sub_img(txt, pp["sub_px"], top - (bb[3] - lim), tuple(pp["sub_col"]))
             bb = im.getbbox()
         assert not check_box(W, H, bb), ("субтитр вне зоны", txt, bb)
-        p_ = LAYERS / f"{dest.stem}_s{i}.png"
-        im.crop(bb).save(p_)
-        inputs += ["-i", str(p_)]
-        n = 2 + k
-        fc.append(f"[{n}:v]loop=-1:1:0,setpts=N/{FPS}/TB[s{k}]")
-        fc.append(f"[v{k}][s{k}]overlay={bb[0]}:{bb[1]}:shortest=1:enable='between(t,{a:.3f},{b:.3f})'[v{k + 1}]")
-        k += 1
+        ims.append((a, b, im, bb))
+    k = 0
+    if ims:
+        y0 = min(bb[1] for *_, bb in ims) // 2 * 2
+        y1 = min(H, (max(bb[3] for *_, bb in ims) + 1) // 2 * 2)
+        blank = LAYERS / f"{dest.stem}_sb.png"
+        Image.new("RGBA", (W, y1 - y0), (0, 0, 0, 0)).save(blank)
+        lines, t = ["ffconcat version 1.0"], 0.0
+        for i, (a, b, im, bb) in enumerate(ims):
+            a, b = max(a, t), min(b, dur)
+            if b <= a:
+                continue
+            if a > t + 1e-3:
+                lines += [f"file '{blank.as_posix()}'", f"duration {a - t:.3f}"]
+            p_ = LAYERS / f"{dest.stem}_s{i}.png"
+            im.crop((0, y0, W, y1)).save(p_)
+            lines += [f"file '{p_.as_posix()}'", f"duration {b - a:.3f}"]
+            t = b
+        lines += [f"file '{blank.as_posix()}'", f"duration {max(dur - t, 0.05) + 1:.3f}", f"file '{blank.as_posix()}'"]
+        lst = LAYERS / f"{dest.stem}_subs.txt"
+        lst.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        inputs += ["-f", "concat", "-safe", "0", "-i", str(lst)]
+        fc.append("[2:v]format=rgba,setpts=PTS-STARTPTS[sb]")
+        fc.append(f"[v0][sb]overlay=0:{y0}:eof_action=pass:repeatlast=0[v1]")
+        k = 1
     fc.append(f"[v{k}]null[vout]")
     if bleep:                                                # мат — классический «пи-ип» поверх
         en = "+".join(f"between(t,{a:.2f},{b:.2f})" for a, b in bleep)
         fc.append(f"[0:a]aresample=48000,volume=0:enable='{en}'[a0]")
         fc.append(f"sine=frequency=1000:sample_rate=48000:duration={dur:.3f},volume=0.35,volume=0:enable='not({en})'[bp]")
-        fc.append("[a0][bp]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
+        fc.append(f"[a0][bp]amix=inputs=2:duration=first:normalize=0,{clip_gain(clip)}[aout]")
     else:
-        fc.append("[0:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]")
+        fc.append(f"[0:a]aresample=48000,{clip_gain(clip)}[aout]")
     tmp = dest.with_suffix(".tmp.mp4")
     cmd = ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[vout]", "-map", "[aout]",
            "-t", f"{dur:.3f}", *G.NVENC, "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", str(SR), *G.CLEAN, str(tmp)]
     subprocess.run(cmd, check=True)
     os.replace(tmp, dest)
-    for p_ in LAYERS.glob(f"{dest.stem}_*.png"):
+    for p_ in [*LAYERS.glob(f"{dest.stem}_*.png"), *LAYERS.glob(f"{dest.stem}_*.txt")]:
         p_.unlink()
 
 

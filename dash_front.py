@@ -102,14 +102,15 @@ def _worker_req(method: str, path: str, headers: dict, body=None, n: int = 0, ti
         c.close()
 
 
-def refresh(key: str, bg: bool = True) -> tuple[int, dict, bytes] | None:
+def refresh(key: str, bg: bool = True, fresh: bool = False) -> tuple[int, dict, bytes] | None:
     """Взять ключ у рабочего. Изменилось — запомнить и толкнуть в страницы. Не 200 — вернуть как есть, кэш не трогать."""
     with LOCK:
         e = CACHE.get(key)
         gen = e.gen if e else 0
     t0 = time.time()
     try:
-        st, hd, body = _worker_req("GET", key, {"Host": "127.0.0.1", "Accept-Encoding": "gzip",
+        # fresh=1 — рабочему тоже: иначе он ответит из своей памяти (F5 на странице, «перечитать документ», 22.12)
+        st, hd, body = _worker_req("GET", key + (("&" if "?" in key else "?") + "fresh=1" if fresh else ""), {"Host": "127.0.0.1", "Accept-Encoding": "gzip",
                                                 **({"X-Bg": "1"} if bg else {})})
     except (OSError, http.client.HTTPException):
         STATE["worker_ok"] = False
@@ -305,7 +306,7 @@ def api_get(h) -> None:
         if e:
             e.treq = t0
     if fresh or e is None or not e.etag or e.stale:
-        res = refresh(key, bg=False)
+        res = refresh(key, bg=False, fresh=fresh)
         if res is None and (e is None or not e.etag):
             return _send(h, 503, b'{"error": "worker"}', "application/json")
         if res is not None and res[0] != 200:

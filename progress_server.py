@@ -747,7 +747,23 @@ def _dlv_save() -> None:
     os.replace(tmp, DLV_CACHE)
 
 
+def _mtime(path: str) -> float | None:
+    try:
+        return os.stat(path).st_mtime
+    except OSError:
+        return None
+
+
+def _count_or_none(path: str) -> dict | None:
+    try:
+        return nas_count(path)
+    except OSError:
+        return None
+
+
 def _dlv_scan_once() -> None:
+    """Обход папок NAS в 8 потоков (22.12: по одной 781 папка шла 20–60 с — F5 на «Сдано» ждал бы минуту)."""
+    from concurrent.futures import ThreadPoolExecutor
     now = time.time()
     want: dict = {}                                       # путь (нижний регистр) → (путь, время папки | None, время отчёта)
     try:
@@ -760,16 +776,15 @@ def _dlv_scan_once() -> None:
     for r in reports():
         for l in r["links"]:
             k = l.lower()
-            if k in want:
-                want[k] = (want[k][0], want[k][1], r["at"])
-            else:
-                try:
-                    mt = os.stat(l).st_mtime
-                except OSError:
-                    mt = None
-                want[k] = (l, mt, r["at"])
+            old = want.get(k)
+            want[k] = (old[0], old[1], r["at"]) if old else (l, "?", r["at"])
+    ask = [k for k, v in want.items() if v[1] == "?"]     # папок нет в корне NAS (вложенные, удалённые) — спросить каждую
+    with ThreadPoolExecutor(8) as ex:
+        for k, mt in zip(ask, ex.map(_mtime, [want[k][0] for k in ask])):
+            want[k] = (want[k][0], mt, want[k][2])
     DLV["err"] = ""
-    n = 0
+    force = DLV.pop("force", False)                       # страницу «Сдано» обновили (F5) — пересчитать папки сейчас
+    todo = []
     for k, (path, mt, _) in sorted(want.items(), key=lambda kv: -max(kv[1][1] or 0, kv[1][2])):   # свежие — первыми
         c = DLV["nas"].get(k)
         if mt is None:
@@ -777,21 +792,20 @@ def _dlv_scan_once() -> None:
                 DLV["nas"][k] = dict(path=path, exists=False, t=now)
             continue
         fresh = now - mt < 2 * 86400                      # подпапки каруселей не меняют время самой папки — свежие пересчёт раз в 10 мин
-        again = 60 if now - DLV.get("want", 0) < 120 else 600          # вкладку «Сдано» смотрят — раз в минуту
+        again = 5 if force else 60 if now - DLV.get("want", 0) < 120 else 600   # вкладку «Сдано» смотрят — раз в минуту
         if c and c.get("exists") and c.get("mt") == mt and not (fresh and now - c.get("t", 0) > again):
             continue
-        try:
-            cnt = nas_count(path)
-        except OSError:
-            continue
-        # peak — сколько было в папке на пике (при сдаче): команда потом забирает файлы, и «сейчас 0» — не недосдача
-        peak = max(cnt["done"], (c or {}).get("peak", 0))
-        with DLV_LOCK:
-            DLV["nas"][k] = dict(path=path, exists=True, mt=mt, t=time.time(), peak=peak,
-                                 first=(c or {}).get("first", now), **cnt)
-        n += 1
-        if n % 10 == 0:
-            _dlv_save()
+        todo.append((k, path, mt, c or {}))
+    with ThreadPoolExecutor(8) as ex:
+        for n, ((k, path, mt, c), cnt) in enumerate(zip(todo, ex.map(_count_or_none, [x[1] for x in todo])), 1):
+            if cnt is None:
+                continue
+            # peak — сколько было в папке на пике (при сдаче): команда потом забирает файлы, и «сейчас 0» — не недосдача
+            peak = max(cnt["done"], c.get("peak", 0))
+            with DLV_LOCK:
+                DLV["nas"][k] = dict(path=path, exists=True, mt=mt, t=time.time(), peak=peak, first=c.get("first", now), **cnt)
+            if n % 10 == 0:
+                _dlv_save()
     with DLV_LOCK:
         for k in [k for k in DLV["nas"] if k not in want]:
             del DLV["nas"][k]
@@ -814,8 +828,9 @@ def delivered_loop() -> None:
         except Exception as ex:  # noqa: BLE001
             DLV["err"] = str(ex)[:200]
         t0 = time.time()                                  # вкладку «Сдано» смотрят — NAS проверяется каждые 10 с, иначе раз в 30 с
-        while time.time() - t0 < 30 and not (time.time() - t0 >= 10 and time.time() - DLV.get("want", 0) < 120):
-            time.sleep(1)
+        while time.time() - t0 < 30 and not (time.time() - t0 >= 10 and time.time() - DLV.get("want", 0) < 120) \
+                and not (DLV.get("force") and time.time() - t0 >= 2):
+            time.sleep(0.5)
 
 
 def _dlv_folder(path: str, c: dict | None, now: float, extra: bool = False, rep_at: float = 0.0) -> dict:
@@ -1737,7 +1752,8 @@ class H(BaseHTTPRequestHandler):
             body = json.dumps(tasks_tab.one(qs.get("id", [""])[0], qs.get("fresh", [""])[0] == "1"), ensure_ascii=False).encode("utf-8")
             ctype = "application/json; charset=utf-8"
         elif self.path.startswith("/api/tasks"):
-            body = json.dumps(tasks_tab.tasks(), ensure_ascii=False).encode("utf-8")
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)      # fresh=1 — страницу обновили, F5 (22.12)
+            body = json.dumps(tasks_tab.tasks(force=qs.get("fresh", [""])[0] == "1"), ensure_ascii=False).encode("utf-8")
             ctype = "application/json; charset=utf-8"
         elif self.path.startswith("/tasks"):
             body = (ROOT / "tasks.html").read_bytes()
@@ -1754,6 +1770,8 @@ class H(BaseHTTPRequestHandler):
         elif self.path.startswith("/api/delivered"):
             if not bg:
                 DLV["want"] = time.time()
+            if urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("fresh", [""])[0] == "1":
+                DLV["force"] = True                       # ответ — сразу, свежий пересчёт NAS придёт следом толчком
             js = DLV.get("json")
             body = js[1] if js and time.time() - js[0] < 90 else json.dumps(delivered(watch=not bg), ensure_ascii=False).encode("utf-8")
             ctype = "application/json; charset=utf-8"
