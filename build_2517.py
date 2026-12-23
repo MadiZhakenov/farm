@@ -78,7 +78,7 @@ def moments() -> list[dict]:
 
 
 def src_file(sid: str) -> Path:
-    for d in (SRC, SRC.parent / "src2", SRC.parent / "src3"):
+    for d in (SRC, SRC.parent / "src2", SRC.parent / "src3", SRC.parent / "src4"):
         for ext in (".mp4", ".mkv", ".webm"):
             p = d / f"{sid}{ext}"
             if p.exists():
@@ -116,7 +116,7 @@ def words_of(clips: list[Path]) -> None:
                              capture_output=True).stdout
         a = np.frombuffer(raw, np.float32).copy()
         r = asr({"raw": a, "sampling_rate": 16000}, return_timestamps="word", chunk_length_s=30, batch_size=1,
-                generate_kwargs={"language": "en", "task": "transcribe"})
+                generate_kwargs={"language": "en", "task": "transcribe", "num_beams": 1})   # 23.12: лучи → нехватка видеопамяти
         ws = [dict(w=x["text"].strip(), a=round(x["timestamp"][0] or 0, 2),
                    b=round(x["timestamp"][1] or (x["timestamp"][0] or 0) + 0.3, 2)) for x in r["chunks"] if x["text"].strip()]
         c.with_suffix(".words.json").write_text(json.dumps(ws, ensure_ascii=False), encoding="utf-8")
@@ -300,7 +300,7 @@ def render(pp: dict, dest: Path) -> None:
     words = [w for w in words if w["a"] >= pp.get("sub_from", 0)]
     bleep = pp.get("bleep", [])
     for w in words:                                          # запиканные слова — «****» в субтитрах
-        if any(w["a"] < b and w["b"] > a for a, b in bleep):
+        if any(a <= (w["a"] + w["b"]) / 2 <= b for a, b in bleep):   # 23.12: по середине слова (соседи не под звёздочки)
             w["w"] = "****" + ("." if w["w"].endswith(".") else "")
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(clip)],
                                capture_output=True, text=True).stdout)

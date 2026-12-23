@@ -31,6 +31,7 @@ PAD_X, PAD_Y = 33, 19
 LINE_GAP = 1.2
 GAP_SAME, GAP_SWITCH = 6, 22
 SIDE = 26
+TIME_ABOVE, TIME_BELOW = 46, 22      # отступ над строкой даты и под ней (px при ширине 1080)
 MAX_W = 0.70 * W
 STATUS_H, HEADER_H = 150, 230
 C_BG = (0, 0, 0, 255)
@@ -165,11 +166,13 @@ def render(script: Path, out: Path, height: int, clock: str, full: bool = False)
     msgs = [i for i, r in enumerate(rows) if r[0] in ("me", "them")]
     prev = None
     for i, (kind, text) in enumerate(rows):
-        if kind == "time":
+        if kind == "time":                       # как в iOS: большой отступ над датой, маленький под ней (юзер 23.12, 2560)
             spx = 30 * s
             label = text
-            T.draw_text(img, W * s / 2 - T.text_w(label, spx) / 2, y + 10 * s, label, spx, fill=C_GRAY)
-            y += 64 * s
+            if prev is not None:
+                y += TIME_ABOVE * s
+            T.draw_text(img, W * s / 2 - T.text_w(label, spx) / 2, y, label, spx, fill=C_GRAY)
+            y += (spx // s + TIME_BELOW) * s
             prev = None
             continue
         if kind == "receipt":

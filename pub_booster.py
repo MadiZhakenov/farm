@@ -7,6 +7,11 @@
 20–200 px, резкость ×0,03 на 1 % (по 7 перехваченным командам). Отключённые в settings эффекты не применяются.
 Имена — как у исходника (без «_0»), метаданные убираются (strip_jpeg_meta).
 
+Качество (23.12, 2560: «паб оч сильно сжимает»): сама программа сохраняет JPEG с настройкой ffmpeg по умолчанию —
+~130 КБ на слайд, SSIM 0,90 к тому же кадру без сжатия. Юзер: «пусть больше не сжимает качество» → по умолчанию
+-qmin 1 -q:v 1 (максимум у ffmpeg): ~560 КБ — как у исходника, SSIM 0,991, PSNR 46,5 (q 2: 410 КБ, 0,984). Эффекты и
+отпечаток (dHash от исходника ~3 бита) те же — уникальность даёт фильтр, а не сжатие. --q 0 — как в программе.
+
   python pub_booster.py <папка_вход> <папка_выход> [--jobs 16] [--seed N]
 """
 from __future__ import annotations
@@ -55,7 +60,7 @@ def chain(g: dict, rng: random.Random) -> str:
     return "[0:v]" + ",".join(f or ["null"]) + "[vout]"
 
 
-def run(src: Path, dst: Path, jobs: int, seed: int | None) -> int:
+def run(src: Path, dst: Path, jobs: int, seed: int | None, q: int = 1) -> int:
     g = settings()
     dst.mkdir(parents=True, exist_ok=True)
     files = sorted(p for p in src.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
@@ -65,8 +70,9 @@ def run(src: Path, dst: Path, jobs: int, seed: int | None) -> int:
     def one(t):
         p, fc = t
         out = dst / (p.stem + ".jpg")
+        qa = ["-qmin", "1", "-q:v", str(q)] if q else []
         r = subprocess.run([str(FFMPEG), "-v", "error", "-y", "-i", str(p), "-filter_complex", fc, "-map", "[vout]",
-                            str(out)], capture_output=True, text=True, cwd=str(PUB))
+                            *qa, str(out)], capture_output=True, text=True, cwd=str(PUB))
         return p.name, r.returncode, r.stderr[-200:]
 
     bad = 0
@@ -90,8 +96,9 @@ def main() -> int:
     ap.add_argument("dst")
     ap.add_argument("--jobs", type=int, default=16)
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--q", type=int, default=1, help="качество JPEG у ffmpeg: 1 — максимум (по умолчанию), 0 — как в PUB")
     a = ap.parse_args()
-    return run(Path(a.src).resolve(), Path(a.dst).resolve(), a.jobs, a.seed)
+    return run(Path(a.src).resolve(), Path(a.dst).resolve(), a.jobs, a.seed, a.q)
 
 
 if __name__ == "__main__":

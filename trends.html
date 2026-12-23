@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Тренды</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+*{box-sizing:border-box}
+body{background:#0d1117;color:#e6edf3;font:14px system-ui,sans-serif;margin:0;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+html,body{overflow-x:hidden}
+.w{max-width:1100px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.m{color:#8b949e;font-size:13px;line-height:1.45}a{color:#58a6ff;text-decoration:none}a:hover{text-decoration:underline}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+nav.tabs a{display:inline-flex;align-items:center;gap:6px;color:#c9d1d9;text-decoration:none;font-size:14px;line-height:1.2;padding:7px 12px;border:1px solid #30363d;border-radius:8px;background:#161b22}
+nav.tabs a[hidden]{display:none}nav.tabs a i{font-style:normal;font-size:15px;line-height:1}nav.tabs a span{white-space:nowrap}
+nav.tabs a:hover{border-color:#58a6ff}nav.tabs a.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #58a6ff;outline-offset:2px}
+.info{display:flex;align-items:center;gap:8px 12px;margin-top:4px}.info .m{min-width:0;flex:1}
+select{background:#161b22;color:#c9d1d9;border:1px solid #30363d;border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;min-width:0;max-width:100%}
+.seg{display:flex;gap:4px;margin-top:14px;padding:4px;background:#161b22;border:1px solid #30363d;border-radius:10px}
+.seg button{flex:1 1 0;min-width:0;border:0;background:none;color:#8b949e;border-radius:7px;padding:9px 4px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.seg button:hover{color:#e6edf3}.seg button.on{background:#1f6feb;color:#fff}
+.chips{display:flex;gap:8px;margin-top:12px;overflow-x:auto;scrollbar-width:none;padding:2px 0}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:#161b22;color:#c9d1d9;border:1px solid #30363d;border-radius:18px;padding:7px 13px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:#58a6ff}.chip.on{background:#e6edf3;border-color:#e6edf3;color:#0d1117}.chip b{font-weight:600;opacity:.6;margin-left:5px}
+.sels{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 14px;margin-top:14px}
+.v{display:block;padding:0;border:0;background:none;text-align:left;cursor:pointer;min-width:0;width:100%}
+.v .pic{display:block;position:relative;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#161b22}
+.v .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
+.v:hover .pic img{transform:scale(1.03)}
+.v .pic::after{content:"";position:absolute;inset:auto 0 0 0;height:34%;background:linear-gradient(transparent,rgba(0,0,0,.72));pointer-events:none}
+.v .ty{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.68);color:#fff;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:600;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v .nw{position:absolute;left:8px;top:36px;background:#238636;color:#fff;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:600}
+.v .ft{position:absolute;left:10px;right:10px;bottom:9px;z-index:1;display:flex;justify-content:space-between;align-items:baseline;color:#fff;gap:6px;white-space:nowrap}
+.v .ft b{font-size:15px;font-weight:700}.v .ft span{font-size:12px;opacity:.9}
+.v .au{display:block;margin-top:9px;color:#8b949e;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v .hk{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-top:3px;font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}
+.v .fi{display:block;margin-top:6px;color:#79c0ff;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-top:10px}
+.r{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid #21262d;color:#e6edf3;min-width:0}
+a.r:hover{text-decoration:none;background:#161b22}
+.r .n{flex:1;min-width:0}.r .n b{display:block;font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .n span{display:block;color:#8b949e;font-size:12.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .q{flex:none;min-width:78px;text-align:right;font-variant-numeric:tabular-nums}.r .q b{display:block;font-weight:600;font-size:14.5px;white-space:nowrap}
+.r .q span{display:block;color:#8b949e;font-size:12px;margin-top:2px;white-space:nowrap}
+.r i{font-style:normal}.r .q i{color:#8b949e}.r .q .up{color:#3fb950}.r .q .dn{color:#f0883e}.r .new{color:#56d364;font-weight:600}
+svg.sp{display:block;flex:none}
+.more{display:block;width:100%;margin-top:14px;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;font-size:14px;color:#c9d1d9;cursor:pointer}.more:hover{border-color:#58a6ff}
+.sub{margin-top:12px}
+details{margin-top:26px;border-top:1px solid #21262d;padding-top:14px}summary{cursor:pointer;color:#8b949e;font-size:13.5px}summary:hover{color:#e6edf3}
+details ul{margin:8px 0 0;padding-left:18px;color:#8b949e;font-size:13px;line-height:1.5}details+details{margin-top:14px}
+.empty{color:#8b949e;font-size:13px;padding:22px 14px;border:1px dashed #30363d;border-radius:10px;margin-top:14px;text-align:center}
+.run{background:#12261e;border:1px solid #1f6f43;color:#7ee2a8;border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
+#PL{position:fixed;inset:0;z-index:1500;background:#0d1117;display:flex;flex-direction:column;height:100vh;height:100dvh}#PL[hidden]{display:none}
+.plt{flex:none;display:flex;align-items:center;gap:8px;width:100%;max-width:1100px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+.plt span{flex:1;min-width:0;color:#8b949e;font-size:13.5px}
+.plt button{width:44px;height:42px;background:#161b22;border:1px solid #30363d;border-radius:8px;font-size:20px;line-height:1;cursor:pointer;color:#e6edf3}.plt button:hover{border-color:#58a6ff}.plt button:disabled{opacity:.35;cursor:default}
+.plb{flex:1;min-height:0;display:flex;gap:32px;width:100%;max-width:1100px;margin:0 auto;padding:4px max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.plv{flex:none;height:100%;aspect-ratio:9/16;max-width:46%;background:#000;border-radius:12px;overflow:hidden}
+.plv video,.plv img{width:100%;height:100%;object-fit:contain;display:block}
+.plx{flex:1;min-width:0;overflow-y:auto;padding-right:6px}
+.plx h2{font-size:20px;line-height:1.35;margin:0;font-weight:600;overflow-wrap:anywhere}
+.plx .who{color:#8b949e;font-size:13.5px;margin-bottom:8px}
+.nums{display:flex;flex-wrap:wrap;gap:8px 22px;margin:16px 0 0}.nums div{color:#8b949e;font-size:12.5px}.nums b{display:block;color:#e6edf3;font-size:18px;font-weight:600}
+.idea{margin-top:18px;background:#111d2e;border:1px solid #1f3a5f;border-radius:12px;padding:14px 16px}.idea h3{margin:0 0 4px;font-size:13px;color:#79c0ff;font-weight:600}
+.idea p{margin:8px 0 0;font-size:14.5px;line-height:1.5}
+.plx dl{margin:18px 0 0}.plx dt{color:#8b949e;font-size:12.5px;margin-top:14px}.plx dd{margin:3px 0 0;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
+.go{display:inline-block;margin-top:20px;background:#21262d;border:1px solid #30363d;border-radius:8px;padding:10px 16px;color:#e6edf3;font-size:14px}.go:hover{border-color:#58a6ff;text-decoration:none}
+@media (max-width:1000px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:800px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.list{grid-template-columns:minmax(0,1fr)}
+.plb{display:block;overflow-y:auto;padding-top:0}.plv{height:62vh;height:62dvh;width:100%;max-width:none;aspect-ratio:auto}.plx{overflow:visible;padding:16px 0 0}.plx h2{font-size:17px}}
+@media (max-width:600px){body{padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+h1{font-size:18px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
+.chips{margin-left:-12px;margin-right:-12px;padding:2px 12px}.sels select{flex:1 1 0;font-size:13px;padding:9px 6px}.r{gap:10px}
+.plb,.plt{padding-left:12px;padding-right:12px}.nums{gap:10px;justify-content:space-between}.nums b{font-size:16.5px}nav.tabs{margin-left:0;width:100%}}
+@media (prefers-reduced-motion:reduce){.v .pic img{transition:none}}
+</style></head><body><div class="w">
+<header class="top"><h1>📈 Тренды</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends" class="on"><i>📈</i><span>Тренды</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=5"></script>
+<div class="info"><div class="m" id="CMP">TikTok: что растёт сегодня</div><select id="DAY" title="день сбора" aria-label="день сбора"></select></div>
+<div id="RUN"></div>
+<div class="seg" id="SEG" hidden></div>
+<div id="BODY"></div>
+</div>
+<div id="PL" hidden role="dialog" aria-modal="true" aria-label="разбор ролика"><div class="plt"><span id="PLT"></span><button id="PLP" title="предыдущий" aria-label="предыдущий">‹</button><button id="PLN" title="следующий" aria-label="следующий">›</button><button id="PLX" title="закрыть" aria-label="закрыть">✕</button></div>
+<div class="plb" id="PLB"><div class="plv" id="PLV"></div><div class="plx" id="PLI"></div></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};
+if(location.port!=="8767")$("out").hidden=false;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const short=n=>{n=Number(n)||0;const a=Math.abs(n);const f=(v,s)=>(a/v>=100?(n/v).toFixed(0):(n/v).toFixed(1).replace(".",",").replace(",0",""))+s;
+  return a>=1e9?f(1e9," млрд"):a>=1e6?f(1e6," млн"):a>=1e3?f(1e3," тыс."):String(n)};
+const plur=(n,a,b,c)=>{const x=Math.abs(n)%100,y=x%10;return n+" "+(x>10&&x<20?c:y===1?a:y>1&&y<5?b:c)};
+const tt=u=>typeof u==="string"&&u.startsWith("https://www.tiktok.com/")?u:null;
+const ext=(a,href)=>{const u=tt(href);if(u){a.href=u;a.target="_blank";a.rel="noopener noreferrer"}return a};
+const ruDay=d=>d?d.slice(8,10)+"."+d.slice(5,7):"";
+const CN={US:"США",GB:"Англия",CA:"Канада",AU:"Австралия",DE:"Германия",FR:"Франция",KR:"Корея",MX:"Мексика",BR:"Бразилия",JP:"Япония",ES:"Испания",IT:"Италия"};
+const land=c=>CN[c]||c;
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+let D=null,SIG="",F={tab:"v",type:"",country:"",ind:"",period:"7",fresh:false,niche:"",n:{}};
+
+function spark(curve){            // одна линия: популярность хештега по дням (0…100 внутри периода)
+  const w=72,h=26,p=3,ns="http://www.w3.org/2000/svg";
+  const s=document.createElementNS(ns,"svg");s.setAttribute("class","sp");s.setAttribute("width",w);s.setAttribute("height",h);s.setAttribute("viewBox",`0 0 ${w} ${h}`);
+  if(!curve||curve.length<2)return s;
+  const mx=Math.max(...curve,1),X=i=>p+i*(w-2*p)/(curve.length-1),Y=v=>h-p-(v/mx)*(h-2*p);
+  const pl=document.createElementNS(ns,"polyline");pl.setAttribute("points",curve.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" "));
+  pl.setAttribute("fill","none");pl.setAttribute("stroke","#58a6ff");pl.setAttribute("stroke-width","2");pl.setAttribute("stroke-linejoin","round");pl.setAttribute("stroke-linecap","round");
+  const dot=document.createElementNS(ns,"circle");dot.setAttribute("cx",X(curve.length-1));dot.setAttribute("cy",Y(curve[curve.length-1]));dot.setAttribute("r","2.5");dot.setAttribute("fill","#58a6ff");
+  const t=document.createElementNS(ns,"title");t.textContent="популярность по дням (0–100): "+curve.map(v=>Math.round(v)).join(" → ");
+  s.append(t,pl,dot);return s}
+
+// строка списка: слева название и пояснение, справа число; одинаковая для хештегов, звуков, авторов и остальных роликов
+function row(href,name,sub,num,note,o={}){
+  const r=ext(el(tt(href)?"a":"div","r"),href),n=el("div","n"),b=el("b",null,name),s=el("span");
+  if(o.isNew)s.append(el("i","new","новый"),document.createTextNode(" · "));s.append(document.createTextNode(sub));n.append(b,s);r.append(n);
+  if(o.curve)r.append(spark(o.curve));
+  const q=el("div","q"),nb=el("b");if(o.mark){const k=el("i",o.mark[0],o.mark[1]+" ");k.title=o.mark[2];nb.append(k)}nb.append(document.createTextNode(num));
+  if(o.tip)r.title=o.tip;q.append(nb,el("span",null,note));r.append(q);return r}
+function list(key,items,step,make){       // первые step строк и кнопка «ещё»
+  const box=el("div"),l=el("div","list"),lim=F.n[key]||step;for(const x of items.slice(0,lim))l.append(make(x));box.append(l);
+  if(items.length>lim){const m=el("button","more","Показать ещё "+Math.min(step,items.length-lim));m.onclick=()=>{F.n[key]=lim+step;const y=scrollY;draw();scrollTo(0,y)};box.append(m)}
+  return box}
+const chips=(opts,cur,set)=>{const c=el("div","chips");for(const [v,t,n] of opts){const x=el("button","chip"+(cur===v?" on":""),t);x.type="button";if(n!=null)x.append(el("b",null,String(n)));
+  x.onclick=()=>{const left=c.scrollLeft;set(v);draw();const k=document.querySelector(".chips");if(k)k.scrollLeft=left};c.append(x)}return c};
+
+function card(v,i,all){
+  const a=v.analysis,c=el("button","v"),pic=el("span","pic"),dur=v.duration||a.duration;c.type="button";
+  if(v.cover){const im=el("img");im.loading="lazy";im.alt="";im.src=v.cover;pic.append(im)}
+  pic.append(el("span","ty",cap(a.type)));if(v.new)pic.append(el("span","nw","новый"));
+  const ft=el("span","ft");ft.append(el("b",null,"▶ "+short(v.views_life||v.views)),el("span",null,dur?Math.round(dur)+" с":""));pic.append(ft);
+  c.append(pic,el("span","au","@"+v.author+(v.is_ad?" · реклама":"")),el("span","hk",a.hook||v.title||"—"));
+  const fit=(a.fit||[]).map(f=>f.project);if(fit.length)c.append(el("span","fi","→ "+fit.join(", ")));
+  c.onclick=()=>plOpen(all,i);return c}
+
+function tabVideos(d,B){
+  const seenBy=v=>v.views_life||v.views||0;      // новые за день — первыми, дальше по просмотрам
+  const vids=(d.videos||[]).filter(v=>v.analysis).sort((x,y)=>(y.new?1:0)-(x.new?1:0)||seenBy(y)-seenBy(x));
+  B.append(chips([["","Все",vids.length],...(d.formats||[]).map(f=>[f.type,cap(f.type),f.count])],F.type,v=>{F.type=v}));
+  const show=vids.filter(v=>!F.type||v.analysis.type===F.type);
+  if(show.length){const g=el("div","grid");show.forEach((v,i)=>g.append(card(v,i,show)));B.append(g)}
+  else B.append(el("div","empty","Разобранных роликов пока нет — разбор идёт после скачивания."));
+  const rest=(d.videos||[]).filter(v=>!v.analysis);
+  if(rest.length){const x=el("details");x.open=!!F.rest;x.ontoggle=()=>{F.rest=x.open};x.append(el("summary",null,"Остальные ролики топа, без разбора ("+rest.length+")"));
+    x.append(list("rest",rest,20,v=>row(v.url,"@"+v.author,v.title||(v.places||[])[0]||"",short(v.views),"просмотров",{isNew:v.new})));B.append(x)}
+}
+function tabTags(d,B){
+  const live=new Set((d.hashtags||[]).filter(h=>String(h.period)===F.period).map(h=>h.name));      // тему без хештегов за этот период не показываем
+  const niches=Object.keys(d.niches||{}).filter(n=>n===F.niche||(d.niches[n]||[]).some(h=>live.has(h.name)));
+  B.append(chips([["","Все темы"],...niches.map(n=>[n,cap(n)])],F.niche,v=>{F.niche=v;F.n.tags=0}));
+  const s=el("div","sels");
+  const sel=(key,lb,opts)=>{const x=el("select");x.setAttribute("aria-label",lb);for(const [v,t] of opts){const o=el("option",null,t);o.value=v;x.append(o)}x.value=F[key];x.onchange=()=>{F[key]=x.value;F.n.tags=0;draw()};return x};
+  s.append(sel("country","страна",[["","Все страны"],...(d.countries||[]).map(x=>[x,land(x)])]),
+           sel("ind","отрасль",[["","Все отрасли"],...Object.entries(d.industries||{}).filter(([k])=>k).map(([k,v])=>[k,v])]),
+           sel("period","период",[["7","За 7 дней"],["30","За 30 дней"],["90","За 90 дней"]]));
+  if(!d.first){const fr=el("button","chip"+(F.fresh?" on":""),"Только новые");fr.type="button";fr.onclick=()=>{F.fresh=!F.fresh;F.n.tags=0;draw()};s.append(fr)}
+  B.append(s);
+  const names=F.niche?new Set((d.niches[F.niche]||[]).map(h=>h.name)):null,seen=new Set();
+  const rows=(d.hashtags||[]).filter(h=>(!F.country||h.country===F.country)&&(!F.ind||h.industry===F.ind)&&String(h.period)===F.period
+      &&(!F.fresh||d.first||h.new)&&(!names||names.has(h.name))).filter(h=>{const k=h.country+"|"+h.name;if(seen.has(k))return false;seen.add(k);return true});
+  if(!rows.length){B.append(el("div","empty","По этим фильтрам хештегов нет."));return}
+  B.append(list("tags",rows,24,h=>{const g=h.growth,up=g>=20,dn=g<=-20,dl=h.posts_delta>0?"+"+short(h.posts_delta)+" постов за день":"";
+    return row("https://www.tiktok.com/tag/"+encodeURIComponent(h.name),"#"+h.name,[land(h.country),dl,h.industry_name&&h.industry_name!=="Все"?h.industry_name:short(h.posts)+" постов"].filter(Boolean).join(" · "),
+      short(h.views),"просмотров",{curve:h.curve,isNew:h.new,mark:up?["up","↑","растёт"]:dn?["dn","↓","падает"]:["","→","ровно"],tip:short(h.posts)+" постов"})}));
+}
+function tabSounds(d,B){
+  const c=d.counts;
+  B.append(el("div","m sub",(c.sound_meta?Math.round(c.sound_original/c.sound_meta*100)+" % топ-роликов — на своём голосе автора. ":"")+"Ниже — музыка из остальных."));
+  if((d.sounds||[]).length)B.append(list("sounds",d.sounds,20,s=>row(s.url,s.title||"—",[s.author,plur(s.videos,"ролик","ролика","роликов")+" в топе"].filter(Boolean).join(" · "),short(s.views),"просмотров",{isNew:s.new})));
+  else B.append(el("div","empty","Треков нет: все топ-ролики дня — на своём звуке автора."));
+}
+function tabAuthors(d,B){
+  const cr=(d.creators||[]).filter(x=>x.videos||(x.tags||[]).length);
+  B.append(el("div","m sub","Чьи ролики в топе США и кто ведёт растущие хештеги."));
+  if(cr.length)B.append(list("cr",cr,20,x=>row("https://www.tiktok.com/@"+encodeURIComponent(x.handle),"@"+x.handle,
+    [x.videos?plur(x.videos,"ролик","ролика","роликов")+" в топе":"",(x.tags||[]).slice(0,3).map(t=>"#"+t).join(" "),x.nick!==x.handle?x.nick:""].filter(Boolean).join(" · ")||"в топе",x.followers?short(x.followers):"—","подписчиков")));
+  else B.append(el("div","empty","Авторов пока нет."));
+}
+
+const TABS=[["v","Ролики",tabVideos],["t","Хештеги",tabTags],["s","Звуки",tabSounds],["a","Авторы",tabAuthors]];
+function draw(){
+  const d=D,B=$("BODY"),S=$("SEG");B.textContent="";S.textContent="";S.hidden=!d||!!d.empty;
+  if(!d||d.empty){B.append(el("div","empty",(d&&d.msg)||"Нет данных"));return}
+  const c=d.counts;
+  $("CMP").textContent=[d.data_until?"Данные TikTok по "+d.data_until:"",plur(c.videos,"топ-ролик","топ-ролика","топ-роликов")+" США",plur(c.hashtags,"хештег","хештега","хештегов")+" из "+c.countries+" стран",
+    d.first?"":"новых со вчера: "+plur(c.new_videos,"ролик","ролика","роликов")+", "+plur(c.new_hashtags,"хештег","хештега","хештегов")].filter(Boolean).join(" · ");
+  for(const [k,t] of TABS){const b=el("button",F.tab===k?"on":"",t);b.type="button";b.setAttribute("aria-pressed",F.tab===k);b.onclick=()=>{F.tab=k;draw()};S.append(b)}
+  (TABS.find(t=>t[0]===F.tab)||TABS[0])[2](d,B);
+  if((d.limits||[]).length){const x=el("details"),u=el("ul");x.append(el("summary",null,"Откуда данные и чего в них нет"));for(const t of d.limits)u.append(el("li",null,t));
+    u.append(el("li",null,"Разбор роликов пишет локальная модель — идеи «как повторить» черновые."));x.append(u);B.append(x)}
+}
+
+// ---- разбор одного ролика: видео + текст, стрелки и «назад» закрывает
+const PL={list:[],i:0};
+function plOpen(all,i){PL.list=all;PL.i=i;$("PL").hidden=false;document.body.style.overflow="hidden";history.pushState({pl:1},"");plShow();$("PLX").focus({preventScroll:true})}
+function plStop(){const v=$("PLV").querySelector("video");if(v){v.pause();v.removeAttribute("src");v.load()}$("PLV").textContent=""}
+function plShow(){
+  const v=PL.list[PL.i],a=v.analysis,X=$("PLI");plStop();X.textContent="";
+  $("PLT").textContent=(PL.i+1)+" из "+PL.list.length;$("PLP").disabled=PL.i<=0;$("PLN").disabled=PL.i>=PL.list.length-1;
+  if(v.video){const m=el("video");m.controls=true;m.autoplay=true;m.playsInline=true;if(v.cover)m.poster=v.cover;m.src=v.video;$("PLV").append(m);m.play().catch(()=>{})}
+  else if(v.cover){const im=el("img");im.alt="";im.src=v.cover;$("PLV").append(im)}
+  X.append(el("div","who",[cap(a.type),"@"+v.author,v.is_ad?"реклама / партнёрка":"без рекламы"].join(" · ")),el("h2",null,a.hook||v.title||"—"));
+  const N=el("div","nums"),num=(x,t)=>{if(!x)return;const q=el("div");q.append(el("b",null,x),document.createTextNode(t));N.append(q)};
+  num(short(v.views_life||v.views),"просмотров");num(v.views_delta>0?"+"+short(v.views_delta):"","за день");num(v.likes?short(v.likes):"","лайков");num(v.shares?short(v.shares):"","репостов");
+  num((v.duration||a.duration)?Math.round(v.duration||a.duration)+" с":"","длина");num(a.repeat?a.repeat+" из 5":"","простота");X.append(N);
+  if((a.fit||[]).length){const I=el("div","idea");I.append(el("h3",null,"Как повторить у нас"));for(const f of a.fit){const p=el("p");p.append(el("b",null,cap(f.project)));if(f.idea)p.append(document.createTextNode(". "+f.idea));I.append(p)}X.append(I)}
+  const L=el("dl"),line=(k,t)=>{if(t)L.append(el("dt",null,k),el("dd",null,t))};
+  line("Как устроен",a.structure);line("Почему смотрят",a.why);line("Монтаж",cap(a.pace));line("Текст на экране",(a.onscreen||"").split("|").map(s=>s.trim()).filter(Boolean).join(" / "));
+  const own=/^оригинальный звук автора/.test(a.music_fact||"");
+  line("Звук",cap(own?(a.music||a.music_fact):(a.music_fact||"")+(a.music&&a.music!==a.music_fact?" · "+a.music:"")));X.append(L);
+  if(tt(v.url))X.append(ext(el("a","go","Открыть в TikTok"),v.url));
+  $("PLB").scrollTop=0;X.scrollTop=0}
+function plGo(k){const j=PL.i+k;if(j<0||j>=PL.list.length)return;PL.i=j;plShow()}
+function plClose(fromPop){if($("PL").hidden)return;plStop();$("PL").hidden=true;document.body.style.overflow="";if(!fromPop&&history.state&&history.state.pl)history.back()}
+$("PLP").onclick=()=>plGo(-1);$("PLN").onclick=()=>plGo(1);$("PLX").onclick=()=>plClose(false);
+addEventListener("popstate",()=>plClose(true));
+addEventListener("keydown",e=>{if($("PL").hidden)return;if(e.key==="Escape")plClose(false);if(e.target.tagName==="VIDEO")return;if(e.key==="ArrowRight")plGo(1);if(e.key==="ArrowLeft")plGo(-1)});
+
+function head(d){
+  const s=$("DAY"),cur=s.value;s.textContent="";for(const x of d.days||[]){const o=el("option",null,ruDay(x)+"."+x.slice(0,4));o.value=x;s.append(o)}
+  s.value=(d.day&&(d.days||[]).includes(d.day))?d.day:cur;s.hidden=!(d.days||[]).length;
+  const R=$("RUN");R.textContent="";if(d.running){const r=el("div","run","Сбор идёт: "+d.running.stage.replace(/^тренды:\s*/,"")+(d.running.total?" · "+d.running.done+" из "+d.running.total:""));R.append(r)}
+}
+async function load(day){
+  try{const r=login(await fetch("/api/trends"+(day?"?day="+encodeURIComponent(day):""),{cache:"no-store"}));const d=await r.json();
+    const sig=JSON.stringify([d.day,d.created,d.empty]);head(d);
+    if(sig!==SIG&&$("PL").hidden){SIG=sig;D=d;draw()}}
+  catch(e){if(e!==0&&!D){$("BODY").textContent="";$("BODY").append(el("div","empty","Нет связи с дашбордом"))}}
+}
+$("DAY").onchange=()=>{SIG="";F.n={};load($("DAY").value)};
+load("");setInterval(()=>load($("DAY").value),30000);
+addEventListener("dash",e=>{if(String(e.detail||"").startsWith("/api/trends"))load($("DAY").value)});
+</script></body></html>

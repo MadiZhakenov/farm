@@ -1,11 +1,16 @@
 // Мгновенное открытие дашборда (21.12): страница берётся из памяти телефона сразу, свежая версия — следом в фоне.
 // Внешняя ссылка идёт через Tailscale Funnel: только соединение там занимает 1–6 с — без этого страница ждала его каждый раз.
-const C = "dash-v1";
-const PAGES = ["/", "/tasks", "/projects", "/tests", "/done", "/launch", "/queue", "/claude"];
+const C = "dash-v3";                                     // поменяли меню/страницы и надо показать сразу — увеличить номер (23.12)
+const PAGES = ["/", "/tasks", "/projects", "/tests", "/done", "/launch", "/queue", "/trends", "/claude"];
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== C) await caches.delete(k);
+  let old = false;
+  for (const k of await caches.keys()) if (k !== C) { old = true; await caches.delete(k); }
   await self.clients.claim();
+  // Вышел новый номер — страница, что сейчас на экране, пришла ещё из старой памяти: открываем её заново один раз (юзер 23.12:
+  // «не вижу вкладку»). Скрытые вкладки не трогаем: там может быть недописанный комментарий.
+  if (old) for (const w of await self.clients.matchAll({ type: "window" }))
+    if (w.visibilityState === "visible" && PAGES.includes(new URL(w.url).pathname)) w.navigate(w.url).catch(() => {});
 })()));
 self.addEventListener("fetch", (e) => {
   const r = e.request, u = new URL(r.url);

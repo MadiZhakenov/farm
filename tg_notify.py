@@ -11,6 +11,7 @@
 (первый /start), напишет «бот привязан» и пришлёт последний сданный проект как пример.
     python tg_notify.py --link              привязать: chat_id из последнего /start боту
     python tg_notify.py "<папка примера>"   отправить проект вручную (имя папки в output/_примеры или путь)
+    python tg_notify.py --resend <ID>       правки по сданному: новый альбом сдачи (если ролики примера изменились)
     python tg_notify.py --test <ID>         отправить тесты output/_work/<ID>/test/ (как при появлении во вкладке «Тесты»)
 """
 from __future__ import annotations
@@ -404,6 +405,61 @@ def save_sent(d: dict) -> None:
     tmp.replace(STATE)
 
 
+def media_sig(ex: Path) -> str:
+    """Отпечаток содержимого роликов примера (что именно видит юзер в альбоме сдачи)."""
+    import hashlib
+    h = hashlib.md5()
+    for f in media_of(ex):
+        h.update(f.name.encode() + hashlib.md5(f.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def example_of(pid: str) -> Path | None:
+    """Папка примера проекта: output/_примеры/<ID …>."""
+    ds = [d for d in EXAMPLES.iterdir() if d.is_dir() and d.name.split(" ")[0] == str(pid)] if EXAMPLES.is_dir() else []
+    return max(ds, key=lambda d: d.stat().st_mtime) if ds else None
+
+
+def mark_revision(pid: str) -> bool:
+    """Сданный проект вернули в работу (правки): запомнить, какие ролики уже ушли, — на «готово» уйдёт новый альбом."""
+    ex, st = example_of(pid), sent() or {}
+    rec = st.get(ex.name) if ex else None
+    if not rec or rec.get("revise"):
+        return False
+    rec.update(revise=time.time(), media=rec.get("media") or media_sig(ex))
+    save_sent(st)
+    return True
+
+
+def resend(pid: str, force: bool = False) -> dict:
+    """Правки по сданному готовы → НОВЫЙ альбом сдачи с новыми роликами (юзер 23.12, 2562: «я же жду не тест, а сообщения,
+    где сдачи… там медиа неправильная»). → {ok, state: sent | same | none, msg}. same — ролики в папке примера прежние:
+    не шлём старое второй раз, сначала обновить папку примера."""
+    ex, st = example_of(pid), sent() or {}
+    rec = st.get(ex.name) if ex else None
+    if not rec:
+        return {"ok": False, "state": "none", "msg": "альбома сдачи по проекту ещё не было"}
+    sig = media_sig(ex)
+    if rec.get("media"):
+        changed = sig != rec["media"]
+    else:                                                  # отправлял сервер — отпечатка нет: ролики новее отправки?
+        changed = any(f.stat().st_mtime > rec.get("t", 0) for f in media_of(ex))
+    if not changed and not force:
+        return {"ok": False, "state": "same", "msg": "ролики в папке примера те же, что уже отправлены"}
+    cap = caption(ex)
+    r = send_project(ex)
+    if r["ok"]:
+        st = sent() or {}
+        old = st.get(ex.name) or {}
+        st[ex.name] = {**{k: v for k, v in old.items() if k != "revise"}, "t": time.time(), "mid": r.get("message_id"),
+                       "cap": cap, "media": sig}
+        save_sent(st)
+        if old.get("mid") and conf():                     # прежний альбом — пометить, чтобы его не переслали по ошибке
+            call("editMessageCaption", data=dict(chat_id=conf()["chat_id"], message_id=old["mid"], parse_mode="HTML",
+                                                 caption=("⚠️ Старая версия, до правок — новая ниже\n\n" + (old.get("cap") or cap))[:1024]))
+    return {**r, "state": "sent" if r["ok"] else "error"}
+
+
 def link() -> dict:
     """chat_id — из последнего сообщения боту (/start в Телеграме)."""
     r = call("getUpdates", data=dict(timeout=0))
@@ -426,6 +482,8 @@ if __name__ == "__main__":
         print(link()["msg"])
     elif a[:1] == ["--test"] and a[1:]:
         print(send_test(a[1])["msg"])
+    elif a[:1] == ["--resend"] and a[1:]:
+        print(resend(a[1], force="--force" in a)["msg"])
     elif a:
         p = Path(a[0])
         p = p if p.is_dir() else EXAMPLES / a[0]

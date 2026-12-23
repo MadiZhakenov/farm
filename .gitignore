@@ -115,3 +115,6 @@ downloads/*/
 # веса моделей (качаются заново; rvm_resnet50 > 100 МБ — лимит GitHub)
 models/*.torchscript
 models/mediapipe/
+
+# чужие ролики трекера трендов (trends/) — в git не кладём
+downloads/trends/

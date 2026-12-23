@@ -6,6 +6,8 @@ Google Docs текстом, переписка по проекту, тесты �
   сообщений дописывается по мере роста файлов (output/_work/_projects/msgs.json): первый проход ~10 с, дальше — миллисекунды.
   «POST-XXXX» в начале строки — начало ТЗ проекта XXXX (до следующего «POST-…»); сообщение, которое начинается с «XXXX …», —
   тоже ТЗ. Остальные сообщения, где встречается ID, — «переписка».
+- ТЗ из ClickUp (юзер 23.12: с 21.12 ТЗ приходят задачами доски, а не сообщением в чат) — описание задачи POST-<ID> с
+  вложениями; кэш output/_work/_projects/clickup/<ID>.json на 3 ч, недостающие для свежих проектов дочитываются в фоне.
 - Google Docs по ссылке из ТЗ — текстом (export?format=txt), кэш output/_work/_projects/docs/ на сутки.
 - Сдача — вкладка «Сдано» (progress_server.delivered), тесты — tests_tab, очередь — wait_queue.json, заметки — память Клода
   (memory/project-*.md), скрипты — *.py в корне с ID в имени.
@@ -167,6 +169,89 @@ def index() -> tuple[dict, dict]:
     return tz, ment
 
 
+# ---- ТЗ из ClickUp ---------------------------------------------------------------------------------------------------
+CUD = PDIR / "clickup"
+_cu_all: dict = {"key": None, "v": {}}
+_cu_busy = threading.Lock()
+
+
+def cu_tz(pid: str, fresh: bool = False) -> dict | None:
+    """ТЗ из задачи ClickUp POST-<ID>: {t, name, url, status, text, docs}. Нет задачи — None. Кэш на диске на 3 ч."""
+    f = CUD / f"{pid}.json"
+    old = None
+    try:
+        old = json.loads(f.read_text(encoding="utf-8"))
+        if not fresh and time.time() - f.stat().st_mtime < 3 * 3600:
+            return old or None
+    except (OSError, ValueError):
+        pass
+    import clickup_api
+    import tasks_tab
+    if not clickup_api.cfg().get("token"):
+        return old or None
+    v = tasks_tab.one("POST-" + pid, fresh)
+    if v.get("ok"):
+        desc = (v.get("desc") or "").replace("\\_", "_").replace("\\-", "-").strip()
+        desc = re.sub(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)",                    # markdown-ссылка → просто ссылка
+                      lambda m: m.group(2) if m.group(1).strip() == m.group(2) else f"{m.group(1)} {m.group(2)}", desc)
+        att = "\n".join(f"📎 {a['title']} — {a['url']}" for a in v.get("att") or [])
+        new = dict(t=v.get("created") or 0.0, name=v.get("name") or "", url=v.get("url") or "", status=v.get("status") or "",
+                   text=f"POST-{pid} — {v.get('name') or ''}\n\n{desc or '(без описания)'}" + (f"\n\n{att}" if att else ""),
+                   docs=v.get("docs") or [])
+    elif any(x in str(v.get("err")) for x in ("OAUTH_027", "404", "ITEM_013", "not found")):
+        new = {}
+    else:
+        return old or None
+    CUD.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(new, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, f)
+    return new or None
+
+
+def cu_cached() -> dict[str, dict]:
+    """Все ТЗ ClickUp из кэша (без запросов): ID → запись."""
+    try:
+        fs = sorted(CUD.glob("*.json"))
+        key = tuple((x.name, x.stat().st_mtime) for x in fs)
+    except OSError:
+        return {}
+    if _cu_all["key"] != key:
+        v = {}
+        for x in fs:
+            try:
+                d = json.loads(x.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if d:
+                v[x.stem] = d
+        _cu_all.update(key=key, v=v)
+    return _cu_all["v"]
+
+
+def cu_prefetch(pids: list[str]) -> None:
+    """Дочитать в фоне ТЗ ClickUp, которых ещё нет в кэше (до 30 задач за проход, ClickUp даёт 100 запросов/мин)."""
+    if not pids or not _cu_busy.acquire(blocking=False):
+        return
+
+    def run():
+        try:
+            for pid in pids[:30]:
+                try:
+                    cu_tz(pid)
+                except Exception:                           # сеть/ClickUp — повторим на следующем проходе
+                    pass
+        finally:
+            _cu_busy.release()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _cu_entry(c: dict) -> dict:
+    """Запись ClickUp → как ТЗ из чата для сводки (t — ISO, как у сообщений)."""
+    return {"t": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(c.get("t") or 0)), "s": "", "text": c.get("text") or "",
+            "cu": True}
+
+
 # ---- Google Docs из ТЗ ----------------------------------------------------------------------------------------------
 GDOC = re.compile(r"docs\.google\.com/document/d/([\w-]{20,})")
 
@@ -322,6 +407,7 @@ PROB_ST = {"short", "less", "bad", "missing"}
 def build(dlv: dict, tsets: list[dict], queue: dict) -> dict[str, dict]:
     """Все проекты: ID → сводка (без тяжёлых полей)."""
     tz, ment = index()
+    cus = cu_cached()
     nt = notes()
     reps: dict[str, list] = {}
     for p in dlv.get("projects", []):
@@ -343,7 +429,7 @@ def build(dlv: dict, tsets: list[dict], queue: dict) -> dict[str, dict]:
     for pid in ids - STOP:
         rp = sorted(reps.get(pid, []), key=lambda p: -p["at"])
         ts, tq, notes_ = tests.get(pid), qs.get(pid), nt.get(pid, [])
-        tzl = tz.get(pid, [])
+        tzl = ([_cu_entry(cus[pid])] if pid in cus else []) + tz.get(pid, [])
         title = ""
         for cand in ([rp[0]["title"]] if rp else []) + ([ts["title"]] if ts else []) + ([tq["title"]] if tq else []):
             title = _strip_id(cand, pid)
@@ -396,7 +482,7 @@ def build(dlv: dict, tsets: list[dict], queue: dict) -> dict[str, dict]:
             st, cls, sub = "старый проект", "none", st              # 2+ недели тишины: не «в работе», а архив (что было — в подписи)
         snip = ""
         if tzl:
-            snip = re.sub(r"\s+", " ", re.sub(rf"^\s*(?:POST[-\s]?)?{pid}\s*", "", tzl[0]["text"], flags=re.I))[:220]
+            snip = re.sub(r"\s+", " ", re.sub(rf"^\s*(?:POST[-\s]?)?{pid}\s*[—–-]?\s*", "", tzl[0]["text"], flags=re.I))[:220]
         out[pid] = dict(
             id=pid, title=title or f"Проект {pid}", status=st, cls=cls, sub=sub,
             product=product(" ".join(f["name"] for f in folders), title, tzl[0]["text"][:400] if tzl else "",
@@ -404,6 +490,10 @@ def build(dlv: dict, tsets: list[dict], queue: dict) -> dict[str, dict]:
             t_tz=t_tz, t_dl=dl_at, last=last or (min((_ts(m["t"]) for m in ment.get(pid, [])), default=0.0)),
             count=_counts(folders), snip=snip, n_tz=len(tzl), n_msg=len(ment.get(pid, [])),
             tests=bool(ts), queue=bool(tq), notes=len(notes_))
+    # свежие проекты (неделя) без ТЗ ClickUp в кэше — дочитать в фоне; появятся на следующем обновлении списка
+    fresh_ids = sorted((k for k, v in out.items() if k not in cus and not (CUD / f"{k}.json").exists()
+                        and v["last"] and time.time() - v["last"] < 7 * 86400 and int(k) >= 2400), reverse=True)
+    cu_prefetch(fresh_ids)
     return out
 
 
@@ -417,7 +507,8 @@ def search(projects: dict[str, dict], q: str) -> list[str]:
     hit = []
     for pid, p in projects.items():
         hay = [pid, p["title"], p["product"], p["status"]]
-        for x in tz.get(pid, []):
+        cu = cu_cached().get(pid)
+        for x in ([{"text": cu.get("text") or ""}] if cu else []) + tz.get(pid, []):
             hay.append(x["text"])
             for did in GDOC.findall(x["text"]):
                 f = DOCS / f"{did}.txt"
@@ -439,6 +530,10 @@ def detail(pid: str, base: dict | None, dlv: dict, tsets: list[dict], queue: dic
         return {"chat": c.get("title") or "чат без названия", "cid": c.get("id") if c.get("live") else ""}
 
     tzl = []
+    cu = cu_tz(pid, fresh)
+    if cu:
+        tzl.append(dict(t=cu.get("t") or 0.0, text=cu.get("text") or "", docs=cu.get("docs") or [], chat="ClickUp", cid="",
+                        src="cu", url=cu.get("url") or ""))
     for x in tz.get(pid, []):
         docs = []
         for did in dict.fromkeys(GDOC.findall(x["text"])):
@@ -463,7 +558,7 @@ def detail(pid: str, base: dict | None, dlv: dict, tsets: list[dict], queue: dic
     q = [dict(id=it["id"], title=it["title"], status=it.get("status"), detail=it.get("detail", ""), left=it.get("left", ""),
               done=it.get("done", 0), total=it.get("total", 0)) for it in queue.get("items", []) if it["id"][:4] == pid]
     known = set((base or {}).keys())
-    rel_src = " ".join([x["text"] for x in tz.get(pid, [])] + [(base or {}).get(pid, {}).get("title", "")])
+    rel_src = " ".join([x["text"] for x in tzl] + [(base or {}).get(pid, {}).get("title", "")])
     related = [k for k in dict.fromkeys(ID_RE.findall(rel_src)) if k != pid and k in known]
     related = [dict(id=k, title=base[k]["title"], status=base[k]["status"], cls=base[k]["cls"]) for k in related][:12]
     tl = []

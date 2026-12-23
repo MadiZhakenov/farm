@@ -55,7 +55,7 @@ details>summary{cursor:pointer;color:#c9d1d9;font-weight:600;font-size:15px}deta
 .f{display:flex;gap:6px;width:100%}.f button{flex:1;padding:10px 0;font-size:13px}
 .r{flex-direction:column;gap:4px;align-items:stretch}.r>div{width:100%}.r>.st{align-self:flex-start}.back{width:100%;padding:11px}}
 </style></head><body><div class="w">
-<header class="top"><h1>📁 Проекты</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects" class="on"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=5"></script>
+<header class="top"><h1>📁 Проекты</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects" class="on"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends"><i>📈</i><span>Тренды</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=5"></script>
 <div id="LIST">
 <div class="m">Все проекты: что спрашивали (ТЗ из чатов и документ ТЗ), тесты и отзывы, сдача на NAS, очередь, переписка и заметки. Нажми на проект — откроется всё по нему.</div>
 <div class="sum" id="SUM"></div>
@@ -151,9 +151,10 @@ function renderOne(j){const O=$("ONE");const y=scrollY;O.innerHTML="";
     j.timeline.forEach(x=>{const r=el("div");r.append(el("span",null,dt(x.t)),document.createTextNode(x.what));tl.append(r)});c.append(tl);O.append(c)}
   // ТЗ
   const tz=sec("📝 ТЗ — что спрашивали");
-  if(!j.tz.length)tz.append(el("div","m","Отдельного сообщения с ТЗ в чатах не нашёл (проект старый или ТЗ было в другом месте). Смотри переписку и заметки ниже."));
+  if(!j.tz.length)tz.append(el("div","m",`ТЗ не нашёл ни в ClickUp (задачи POST-${p.id} нет), ни отдельным сообщением в чатах. Смотри переписку и заметки ниже.`));
   j.tz.forEach((x,i)=>{const b=el("div","blk"),hd=el("div","hd"),m=el("div","m");
-    m.textContent=`${i?"дополнение · ":""}${dt(x.t)} · чат «${x.chat}»`;
+    m.textContent=`${i?"дополнение · ":""}${dt(x.t)} · `+(x.src==="cu"?"задача ClickUp":`чат «${x.chat}»`);
+    if(x.src==="cu"&&x.url){m.append(document.createTextNode(" · "));const a=el("a",null,"открыть в ClickUp ↗");a.href=x.url;a.target="_blank";a.rel="noopener";m.append(a)}
     if(x.cid){m.append(document.createTextNode(" · "));const a=el("a",null,"открыть чат");a.href="/claude#"+encodeURIComponent(x.cid);m.append(a)}
     hd.append(m,cpBtn(x.text,"📋 копировать ТЗ"));b.append(hd,linkify(x.text));
     x.docs.forEach(d=>{const dc=el("div","doc"),dh=el("div","hd"),t=el("div","m");

@@ -36,7 +36,8 @@ WORKER = ("127.0.0.1", 8769)
 WATCH = 600                       # вкладку открывали за последние 10 мин — держим её данные свежими
 EVERY = [("/api/claude/thread", 1.0), ("/api/status", 1.5), ("/api/tests/one", 3.0), ("/api/tests", 2.0),
          ("/api/queue", 2.0), ("/api/delivered", 3.0), ("/api/claude/chats", 4.0), ("/api/projects/one", 15.0),
-         ("/api/projects", 10.0), ("/api/tasks/one", 30.0), ("/api/tasks", 10.0), ("/api/examples", 60.0)]
+         ("/api/projects", 10.0), ("/api/tasks/one", 30.0), ("/api/tasks", 10.0), ("/api/examples", 60.0),
+         ("/api/trends", 30.0)]
 IDLE = [("/api/projects/one", 1800.0), ("/api/tests/one", 1800.0), ("/api/tasks/one", 1800.0),
         ("/api/examples", 3600.0), ("/api/claude/thread", 900.0)]
 IDLE_DEFAULT = 300.0

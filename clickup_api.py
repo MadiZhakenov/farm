@@ -418,7 +418,16 @@ def tg_done(x: str, force: bool = False) -> None:
         print(f"Телеграм: по {cid} уже отправлено {done[cid]}")
         return
     if any(k.split(" ")[0] == pid for k in (TG.sent() or {})) and not force:
-        print(f"Телеграм: по {cid} бот уже присылал альбом примера — не дублирую")
+        revise = any(k.split(" ")[0] == pid and v.get("revise") for k, v in TG.sent().items())
+        r = TG.resend(pid)                                  # правки по сданному → новый альбом сдачи (юзер 23.12)
+        if r["state"] == "sent":
+            print(f"Телеграм: по {cid} отправлен НОВЫЙ альбом сдачи с правками, прежний помечен старым")
+        elif r["state"] == "same":
+            print(f"⚠ Телеграм: по {cid} были правки, но ролики в папке примера СТАРЫЕ — обнови output/_примеры/{pid} … и "
+                  f"повтори: python tg_notify.py --resend {pid}" if revise else
+                  f"Телеграм: по {cid} бот уже присылал альбом примера, ролики те же — не дублирую")
+        else:
+            print(f"⚠ Телеграм: альбом по {cid} не отправлен — {r['msg']}")
         return
     c = TG.conf() or {}
     if not c.get("chat_id"):
@@ -452,6 +461,11 @@ def cmd_status(x: str, st: str) -> None:
     print(f"✅ {r.get('custom_id') or r.get('id')}: статус «{now}»")
     if now.lower() in ("готово", "done", "complete"):
         tg_done(x)
+    elif now.lower() == "in progress":                       # уже сданный вернули на правки → на «готово» уйдёт новый альбом
+        import tg_notify as TG
+        pid = re.sub(r"\D", "", r.get("custom_id") or x)
+        if pid and TG.mark_revision(pid):
+            print("Телеграм: проект на правках — после «готово» уйдёт новый альбом сдачи (сначала обнови папку примера)")
 
 
 def main(a: list[str]) -> None:

@@ -36,14 +36,18 @@ import build_2517 as B  # noqa: E402
 from core import farm_node as NODE  # noqa: E402
 from core import gpu_ffmpeg as G  # noqa: E402
 
-WORK = B.WORK / "batch"
+ROUND = int(os.environ.get("B2517_ROUND") or next((sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == "--round"), 1))             # 2 — повтор 23.12: +1000 из НОВЫХ моментов (round=2 в moments.json)
+WORK = B.WORK / ("batch" if ROUND == 1 else f"batch{ROUND}")
 PLANS = WORK / "plans.json"
 ACC = WORK / "acc"                                           # принятые отпечатки (общий банк двух машин)
 CLAIMS = WORK / "claims"
-OUT = {"TT": ROOT / "output" / "2517_onestate_TT_500", "YT": ROOT / "output" / "2517_onestate_YT_500"}
+OLD_ACC = [B.WORK / "batch" / "acc"] if ROUND >= 2 else []   # прошлые партии: только читаем — новый ролик ≤ 1 % и с ними
+NUM0 = 0 if ROUND == 1 else 500 * (ROUND - 1)                # номера файлов продолжают сданные (0501…1000)
+_SUF = "" if ROUND == 1 else f"_p{ROUND}"
+OUT = {"TT": ROOT / "output" / f"2517_onestate_TT_500{_SUF}", "YT": ROOT / "output" / f"2517_onestate_YT_500{_SUF}"}
 STRIP = (700, 1180)
 THR = 40
-PAIR_MAX = 0.005                                             # прогноз: ≤ 0,5 % кадров (цель готовых ≤ 1 %)
+PAIR_MAX = float(os.environ.get("B2517_PAIR_MAX", "0.005"))                                            # прогноз: ≤ 0,5 % кадров (цель готовых ≤ 1 %)
 MARGIN = 12                                                  # запас прогноза, бит (калибровка по 9 тестам: p99 ≈ 10–20)
 REAL_MAX = 0.01
 PER = {"TT": 25, "YT": 25}
@@ -64,9 +68,35 @@ LAYS2 = LAYS + ["w32", "w54"]
 
 
 def moments20() -> list[dict]:
-    ms = [m for m in B.moments() if m.get("score", 0) >= 7.8 and len(m.get("titles", [])) >= 4
+    if ROUND >= 2:
+        ms = [m for m in B.moments() if (m.get("round") == ROUND or m.get(f"r{ROUND}"))     # r2 — старый момент с запасом
+              and (B.CLIPS / f"{m['id']}.words.json").exists()]
+        return sorted(ms, key=lambda m: -m["score"])
+    ms = [m for m in B.moments() if m.get("score", 0) >= 7.8 and len(m.get("titles", [])) >= 4 and not m.get("round")
           and (B.CLIPS / f"{m['id']}.words.json").exists()]
     return sorted(ms, key=lambda m: -m["score"])
+
+
+def old_bank_src() -> dict:
+    """Отпечатки прошлых партий по источнику (10 к/с, ±1) — для отбора плана."""
+    if not OLD_ACC:
+        return {}
+    plans = {}
+    for d in OLD_ACC:
+        w = d.parent
+        for p in json.loads((w / "plans.json").read_text(encoding="utf-8")):
+            plans[p["key"]] = p
+        for f in (w / "replans").glob("*.json"):
+            q = json.loads(f.read_text(encoding="utf-8"))
+            plans[q["key"]] = q
+    out: dict = {}
+    for d in OLD_ACC:
+        for p in sorted(d.glob("*.npy")):
+            pp = plans.get(p.stem)
+            if pp is not None:
+                src = pp.get("src") or next(m["src"] for m in B.moments() if m["id"] == pp["mid"])
+                out.setdefault(src, []).append(np.load(p)[::3])
+    return out
 
 
 # ---------------- план: разнообразные варианты ----------------
@@ -219,7 +249,7 @@ def _cands_moment(mid: str, k_cand: int, seed: int, lays_all: list | None = None
 
 TOTAL = 1000
 BASE = 50                                                    # на момент (юзер: 20 × 50)
-CAP = 80                                                     # момент с запасом ёмкости может добрать недостающее
+CAP = int(os.environ.get("B2517_CAP", "80"))                 # момент с запасом ёмкости может добрать недостающее
 
 
 def do_plan(k_cand: int, seed: int, workers: int = 6) -> None:
@@ -228,14 +258,18 @@ def do_plan(k_cand: int, seed: int, workers: int = 6) -> None:
     torch.set_num_threads(8)
     ms = moments20()
     print(f"моментов: {len(ms)}", [m["id"] for m in ms], flush=True)
-    assert len(ms) >= 20, "меньше 20 моментов"
-    ms = ms[:20]
+    if ROUND == 1:
+        assert len(ms) >= 20, "меньше 20 моментов"
+        ms = ms[:20]
+    global BASE
+    BASE = max(BASE, -(-TOTAL // max(1, len(ms))))
+    OB = old_bank_src()
     rng = random.Random(seed)
     WORK.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     C: dict[str, tuple] = {}
     with ProcessPoolExecutor(workers) as ex:
-        futs = {ex.submit(_cands_moment, m["id"], k_cand, seed): m["id"] for m in ms}
+        futs = {ex.submit(_cands_moment, m["id"], k_cand, seed, LAYS2 if ROUND >= 2 else None): m["id"] for m in ms}
         for f in as_completed(futs):
             C[futs[f]] = f.result()[:2]
             print(f"  прогноз {futs[f]}: {k_cand} кандидатов ({time.time() - t0:.0f} с)", flush=True)
@@ -255,6 +289,11 @@ def do_plan(k_cand: int, seed: int, workers: int = 6) -> None:
                 if r < len(q):
                     order.append((mid, q[r]))
         sel_h, sel_o, n_sel, rej = [], [], 0, 0
+        for h in OB.get(src, []):                             # прошлые партии этого источника — как уже выбранные
+            q = _pm(h)
+            sel_o.append(torch.full((len(q),), n_sel, dtype=torch.long))
+            sel_h.append(q)
+            n_sel += 1
         for mid, i in order:
             if len(sel_by.get(mid, [])) >= CAP:
                 continue
@@ -297,8 +336,8 @@ def do_plan(k_cand: int, seed: int, workers: int = 6) -> None:
     n = {"TT": 0, "YT": 0}
     for p in chosen:
         n[p["tag"]] += 1
-        p["file"] = f"onestate_usa_{p['tag'].lower()}_{n[p['tag']]:04d}_2517.mp4"
-        p["key"] = f"{p['tag']}_{n[p['tag']]:04d}"
+        p["file"] = f"onestate_usa_{p['tag'].lower()}_{NUM0 + n[p['tag']]:04d}_2517.mp4"
+        p["key"] = f"{p['tag']}_{NUM0 + n[p['tag']]:04d}"
     for m in ms:
         B.clip_gain(B.CLIPS / f"{m['id']}.mp4")
     PLANS.write_text(json.dumps(chosen, ensure_ascii=False, indent=0), encoding="utf-8")
@@ -311,7 +350,7 @@ def do_more(k_cand: int, seed: int, workers: int, pair_max: float) -> None:
     from concurrent.futures import ProcessPoolExecutor
     torch.set_num_threads(8)
     plans = json.loads(PLANS.read_text(encoding="utf-8"))
-    ms = moments20()[:20]
+    ms = moments20() if ROUND >= 2 else moments20()[:20]
     t0 = time.time()
     C = {}
     with ProcessPoolExecutor(workers) as ex:
@@ -329,6 +368,11 @@ def do_more(k_cand: int, seed: int, workers: int, pair_max: float) -> None:
     unpack = lambda x: _pm(np.unpackbits(x, axis=1)[:, :256].astype(bool))  # noqa: E731
     for src, group in by_src.items():
         sel_h, sel_o, n_sel = [], [], 0
+        for h in old_bank_src().get(src, []):
+            q = _pm(h)
+            sel_o.append(torch.full((len(q),), n_sel, dtype=torch.long))
+            sel_h.append(q)
+            n_sel += 1
         for m in group:
             for h in C[m["id"]][2]:
                 q = unpack(h)
@@ -380,8 +424,8 @@ def do_more(k_cand: int, seed: int, workers: int, pair_max: float) -> None:
         tag = "TT" if n["TT"] < 500 and (n["TT"] <= n["YT"] or n["YT"] >= 500) else "YT"
         n[tag] += 1
         pp["tag"] = tag
-        pp["file"] = f"onestate_usa_{tag.lower()}_{n[tag]:04d}_2517.mp4"
-        pp["key"] = f"{tag}_{n[tag]:04d}"
+        pp["file"] = f"onestate_usa_{tag.lower()}_{NUM0 + n[tag]:04d}_2517.mp4"
+        pp["key"] = f"{tag}_{NUM0 + n[tag]:04d}"
     cur = json.loads(PLANS.read_text(encoding="utf-8"))
     tmp = PLANS.with_suffix(".tmp")
     tmp.write_text(json.dumps(cur + new, ensure_ascii=False, indent=0), encoding="utf-8")
@@ -520,10 +564,11 @@ def bank_check(pp: dict, h: np.ndarray) -> float:
     q = _pm(h[::3])
     ACC.mkdir(parents=True, exist_ok=True)
     with _BLOCK, NODE.shared_lock(ACC / ".bank.lock", timeout=900):
-        for p in sorted(ACC.glob("*.npy")):
-            if p.name not in _BANK:
+        for p in [*sorted(ACC.glob("*.npy")), *(f for d in OLD_ACC for f in sorted(d.glob("*.npy")))]:
+            k = p.name if p.parent == ACC else f"old{p.parent.parent.name}_{p.name}"
+            if k not in _BANK:
                 try:
-                    _BANK[p.name] = _pm(np.load(p)[::3])
+                    _BANK[k] = _pm(np.load(p)[::3])
                 except (OSError, ValueError):
                     continue
         worst = 0.0
@@ -552,9 +597,10 @@ def bank_check_full(pp: dict, h: np.ndarray) -> float:
     dt = torch.float16 if dev == "cuda" else torch.float32
     q = torch.from_numpy(h.astype(np.float32) * 2 - 1).to(dev, dt)
     with _BLOCK, NODE.shared_lock(ACC / ".bank.lock", timeout=900):
-        for p in sorted(ACC.glob("*.npy")):
-            if p.name not in _FULL and p.name != f"{pp['key']}.npy":
-                _FULL[p.name] = torch.from_numpy(np.load(p).astype(np.float32) * 2 - 1).to(dev, dt)
+        for p in [*sorted(ACC.glob("*.npy")), *(f for d in OLD_ACC for f in sorted(d.glob("*.npy")))]:
+            k = p.name if p.parent == ACC else f"old{p.parent.parent.name}_{p.name}"
+            if k not in _FULL and k != f"{pp['key']}.npy":
+                _FULL[k] = torch.from_numpy(np.load(p).astype(np.float32) * 2 - 1).to(dev, dt)
         names = [k for k in _FULL if k != f"{pp['key']}.npy"]
         hs = [_FULL[k] for k in names]
         own = torch.cat([torch.full((len(x),), i, dtype=torch.long, device=dev) for i, x in enumerate(hs)])
@@ -713,6 +759,7 @@ def main() -> int:
     ap.add_argument("--render", action="store_true")
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--only", default=None)
+    ap.add_argument("--round", type=int, default=1)
     a = ap.parse_args()
     if a.plan:
         do_plan(a.cand, a.seed, a.workers)

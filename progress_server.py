@@ -37,6 +37,7 @@ import projects_tab
 import tasks_tab
 import tests_tab
 import tg_notify
+import trends_tab
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "output"
@@ -1578,7 +1579,7 @@ def thumbs_loop() -> None:
         time.sleep(600)
 
 
-MEDIA_PREFIX = ("/ex/", "/exthumb/", "/exlite/", "/tv/", "/tvthumb/", "/tvlite/", "/up/", "/upthumb/")
+MEDIA_PREFIX = ("/ex/", "/exthumb/", "/exlite/", "/tv/", "/tvthumb/", "/tvlite/", "/up/", "/upthumb/", "/trv/")
 
 
 class H(BaseHTTPRequestHandler):
@@ -1645,7 +1646,8 @@ class H(BaseHTTPRequestHandler):
         """/ex/<папка примеров>/<файл>: ролик или слайд из output/_примеры, с докачкой (Range) — без неё телефон видео не играет."""
         kind = self.path.split("/")[1]                       # ex | exthumb | exlite — примеры; tv | tvthumb | tvlite — тесты
         rel = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path[len(kind) + 2:])
-        f = ex_file(rel) if kind.startswith("ex") else up_file(rel) if kind.startswith("up") else tv_file(rel)
+        f = (ex_file(rel) if kind.startswith("ex") else up_file(rel) if kind.startswith("up")
+             else trends_tab.media_file(rel) if kind == "trv" else tv_file(rel))      # trv — ролики вкладки «📈 Тренды»
         if f and kind.endswith("thumb"):
             f = ex_thumb(f)
         elif f and kind.endswith("lite"):
@@ -1757,6 +1759,13 @@ class H(BaseHTTPRequestHandler):
             ctype = "application/json; charset=utf-8"
         elif self.path.startswith("/tasks"):
             body = (ROOT / "tasks.html").read_bytes()
+            ctype = "text/html; charset=utf-8"
+        elif self.path.startswith("/api/trends"):         # вкладка «📈 Тренды»: дайджест трекера трендов (trends_tab.py)
+            day = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("day", [""])[0]
+            body = json.dumps(trends_tab.data(day, media_url), ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif self.path.startswith("/trends"):
+            body = (ROOT / "trends.html").read_bytes()
             ctype = "text/html; charset=utf-8"
         elif self.path.startswith("/projects"):
             body = (ROOT / "projects.html").read_bytes()
