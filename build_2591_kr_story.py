@@ -66,16 +66,35 @@ POOL = [
     (D / "night_1122/1701_drive/OS_VP_Map_Update_Compton_1920x1080.mp4", 4.5, 45.0),
     (D / "night_1122/1701_drive/OS_VP_Map_Update_Countryside_1920x1080.mp4", 0.5, 41.0),
     (D / "night_1122/1701_drive/OS_VP_Map_Update_Santa_Monica_1920x1080_48s.mp4", 4.5, 43.0),
-    (D / "onestate3/src/Taxi_job_1.mp4", 2.5, 27.5),
-    (D / "onestate3/src/Polic_job.mp4", 0.3, 37.4),
+    (D / "onestate3/src/Taxi_job_1.mp4", 2.5, 25.8),                       # 26–27.5 стоит на месте
+    (D / "onestate3/src/Polic_job.mp4", 0.3, 7.5),                         # 7.7–13.1 и 23.7–25.8 — стоп-кадр (24.12)
+    (D / "onestate3/src/Polic_job.mp4", 13.4, 23.5),
+    (D / "onestate3/src/Polic_job.mp4", 26.0, 37.4),
     (D / "onestate3/src/Cars.mp4", 0.3, 34.0),
-    (D / "night_1122/1701_drive/Movie_1690_f.mp4", 0.3, 32.3),
     (D / "night_1122/1701_drive/Movie_900_f.mp4", 0.3, 14.0),
     (D / "night_1122/1701_drive/Movie_901_f.mp4", 0.3, 14.2),
     (D / "night_1122/1701_drive/Movie_998.mp4", 0.3, 12.8),
     (D / "night_1122/1701_drive/Mechanics-001.mp4", 0.5, 34.0),           # дальше — ремонт на месте
-]                                                                       # veh_* (5 с) убраны 23.12: короткие куски = рваный фон
+]                                                                       # veh_* (5 с) убраны 23.12: короткие куски = рваный фон;
+                                                                        # Movie_1690_f убран 24.12: внутри 25 к/с → каждый 6-й кадр повтор
+# 24.12: исходники 1440p 60 к/с по 70–200 Мбит/с забивали распаковщик видеокарты на 100 % (добор 3,5 ролика/мин) →
+# прокси 30 к/с того же размера, ключевой кадр каждую секунду (output/_work/2591/make_proxy.py); время кадров то же
+PROXY = D / "2591_proxy"
+POOL = [((PROXY / Path(p).name) if (PROXY / Path(p).name).exists() else p, a, b) for p, a, b in POOL]
 SEG_MIN = 6.0
+# склейки внутри исходников (монтаж map update и т.п.): край куска ближе 0,5 с к склейке = вспышка чужого плана («25 кадр»)
+CUTS = json.loads((WORK / "src_cuts.json").read_text(encoding="utf-8")) if (WORK / "src_cuts.json").exists() else {}
+EDGE = 0.5
+
+
+# повторы кадра посреди движения в самих исходниках (запись игры подтормаживала) — build_1701.dup_list, 24.12
+DUPS = json.loads((WORK / "src_dups.json").read_text(encoding="utf-8")) if (WORK / "src_dups.json").exists() else {}
+
+
+def edge_ok(p: Path, t0: float, take: float) -> bool:
+    n = Path(p).name
+    return not (any(0 <= c - t0 < EDGE or 0 <= t0 + take - c < EDGE for c in CUTS.get(n, []))
+                or any(t0 - 0.12 <= d <= t0 + take + 0.12 for d in DUPS.get(n, [])))
 
 
 def font(p: Path, px: int) -> ImageFont.FreeTypeFont:
@@ -435,6 +454,19 @@ def banner_still() -> Image.Image:
     return Image.open(p).convert("RGBA")
 
 
+def banner_sized(w: int) -> Path:
+    """Баннер STATEDQVH сразу нужной ширины (qtrle с прозрачностью) — масштаб один раз, а не на каждом кадре ролика."""
+    h = round(252 * w / 984) // 2 * 2
+    p = WORK / f"banner_{w}.mov"
+    if not p.exists():
+        WORK.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(f"banner_{w}.{os.getpid()}.tmp.mov")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(BANNER), "-vf", f"fps={FPS},scale={w}:{h}:flags=lanczos,format=argb",
+                        "-c:v", "qtrle", "-an", str(tmp)], check=True)
+        os.replace(tmp, p)
+    return p
+
+
 # ───────────────────────── план ─────────────────────────
 _DUR: dict = {}
 
@@ -449,8 +481,10 @@ def src_info(p: Path) -> tuple[int, int, float]:
 
 def plan_bg(rng: random.Random, dur: float) -> list[dict]:
     """1–3 непрерывных куска геймплея (длинные — чаще), каждый ≥ SEG_MIN; кроп 9:16 по высоте, зум 1,0–1,12."""
-    segs, left, last = [], dur, None
+    segs, left, last, tries = [], dur, None, 0
     while left > 1e-3:
+        tries += 1
+        assert tries < 500, "plan_bg: не найти куски без вспышек у склеек"
         long_ = [(p, a, b) for p, a, b in POOL if b - a >= min(left, 30) and p != last]
         pool = long_ if long_ and rng.random() < 0.75 else [x for x in POOL if x[0] != last]
         p, a, b = rng.choice(pool)
@@ -460,7 +494,10 @@ def plan_bg(rng: random.Random, dur: float) -> list[dict]:
             take = max(SEG_MIN, take - (SEG_MIN - (left - take)))
             if take > L:
                 continue
-        t0 = a + rng.uniform(0, max(0.0, L - take))
+        ok = [t for t in (a + rng.uniform(0, max(0.0, L - take)) for _ in range(40)) if edge_ok(p, t, take)]
+        if not ok:
+            continue
+        t0 = ok[0]
         sw, sh, _ = src_info(p)
         z = rng.uniform(1.0, 1.12)
         ch = int(sh / z) // 2 * 2
@@ -502,7 +539,7 @@ def build(job: dict, dest: Path) -> None:
     q = lambda x: round(x * FPS) / FPS                              # noqa: E731
     t = 0.0
     blank_t = lay / "t.png"
-    tl.save(blank_t)
+    tl.save(blank_t, compress_level=1)                              # слои 1080×1920: сжатие 1 — в 4 раза быстрее
     for i, c in enumerate(caps):
         a = q(max(c["a"], t))
         nxt = caps[i + 1]["a"] if i + 1 < len(caps) else None
@@ -517,7 +554,7 @@ def build(job: dict, dest: Path) -> None:
         im = tl.copy()
         im.alpha_composite(sl)
         p = lay / f"s{i:03d}.png"
-        im.save(p)
+        im.save(p, compress_level=1)
         frames.append((p, b - a))
         t = b
     if dur > t + 1e-3:
@@ -525,7 +562,7 @@ def build(job: dict, dest: Path) -> None:
     nk = 8
     for k in range(nk):
         p = lay / f"e{k}.png"
-        end_layer(k, nk).save(p)
+        end_layer(k, nk).save(p, compress_level=1)
         frames.append((p, 1 / FPS if k < nk - 1 else END - (nk - 1) / FPS))
     lines = ["ffconcat version 1.0"]
     for p, d in frames:
@@ -545,24 +582,25 @@ def build(job: dict, dest: Path) -> None:
         args += G.gpu_input(ROOT / sg["src"], crop=tuple(sg["crop"]), resize=(W, H), ss=max(0.0, sg["t0"] - 1 / FPS))
     k = len(job["segs"])
     vo = vo_file(st)
+    bw, bwb = 708, 788
     args += ["-f", "concat", "-safe", "0", "-i", str(lst),
-             "-stream_loop", "-1", "-i", str(BANNER),
-             "-i", str(vo), "-ss", str(job["mss"]), "-stream_loop", "-1", "-i", str(ROOT / job["music"])]
+             "-stream_loop", "-1", "-i", str(banner_sized(bw)),
+             "-i", str(vo), "-ss", str(job["mss"]), "-stream_loop", "-1", "-i", str(ROOT / job["music"]),
+             "-stream_loop", "-1", "-i", str(banner_sized(bwb))]
     fl = []
     for i in range(k):
         fl.append(f"[{i}:v]fps={FPS}:round=near,trim=start_frame=1:end_frame={nfr[i] + 1},setpts=PTS-STARTPTS,"
                   f"format=yuv420p,setsar=1[g{i}]")
     fl.append("".join(f"[g{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=0,settb=1/{FPS},setpts=N[bg]")
-    fl.append(f"[{k}:v]format=rgba,fps={FPS},setpts=PTS-STARTPTS[ly]")
-    bw = 708
-    bh = round(252 * bw / 984) // 2 * 2
+    # слои переводятся в yuva420p ДО размножения кадров fps: перевод ~40 картинок, а не 1300 кадров (24.12, быстрее)
+    fl.append(f"[{k}:v]format=yuva420p,fps={FPS},setpts=PTS-STARTPTS[ly]")
     by = 1340
-    fl.append(f"[{k + 1}:v]fps={FPS},scale={bw}:{bh}:flags=lanczos,format=rgba,setpts=PTS-STARTPTS[bn]")
-    fl.append(f"[bg][ly]overlay=0:0:format=auto:eof_action=repeat[v1]")
+    fl.append(f"[{k + 1}:v]format=yuva420p,setpts=PTS-STARTPTS[bn1]")
+    fl.append(f"[{k + 4}:v]format=yuva420p,setpts=PTS-STARTPTS[bnb]")
+    fl.append(f"[bg][ly]overlay=0:0:format=yuv420:eof_action=repeat[v1]")
     # баннер: весь рассказ — внизу зоны; на карточке — в центре и крупнее (второй экземпляр)
-    fl.append(f"[bn]split[bn1][bn2];[bn2]scale=788:{round(252 * 788 / 984) // 2 * 2}:flags=lanczos[bnb]")
-    fl.append(f"[v1][bn1]overlay={(W - bw) // 2}:{by}:enable='lt(t,{dur:.3f})'[v2]")
-    fl.append(f"[v2][bnb]overlay={(W - 788) // 2}:820:enable='gte(t,{dur + 0.12:.3f})'[v3]")
+    fl.append(f"[v1][bn1]overlay={(W - bw) // 2}:{by}:format=yuv420:enable='lt(t,{dur:.3f})'[v2]")
+    fl.append(f"[v2][bnb]overlay={(W - bwb) // 2}:820:format=yuv420:enable='gte(t,{dur + 0.12:.3f})'[v3]")
     fl.append(f"[v3]trim=end_frame={NF},setpts=PTS-STARTPTS,format=yuv420p[v]")
     g = music_gain(ROOT / job["music"])
     fl.append(f"[{k + 3}:a]volume={g:.4f},atrim=duration={T:.3f},asetpts=PTS-STARTPTS,"
@@ -614,7 +652,9 @@ def frame_check(job: dict, path: Path) -> list:
         lo, hi = max(0, -d), min(n, n - d)
         D[lo:hi, d + 3] = np.abs(a[lo:hi] - b[lo + d:hi + d]).mean((1, 2))
     j = D.argmin(1) - 3
-    sh = int(((j != 0) & (D.min(1) + 0.6 < D[:, 3])).sum())
+    # сдвиг — только когда кадр «со сдвигом» совпадает заметно лучше своего: в почти статичных местах полоса 64×16
+    # отличается лишь шумом сжатия (D ≈ 1–2), и лучший сдвиг выбирается случайно — ложный брак (24.12, tt12 Cars 7 с)
+    sh = int(((j != 0) & (D[:, 3] > 2 * D.min(1) + 0.6) & (D[:, 3] > 2.0)).sum())
     worst = float(np.percentile(D[:, 3], 99))
     out = []
     if sh:
@@ -626,7 +666,10 @@ def frame_check(job: dict, path: Path) -> list:
 
 def check(path: Path, job: dict) -> list:
     want = job["dur"] + END
-    bad = list(G.bad_frames(path))
+    os.environ.setdefault("GF_HWDEC", "1")                         # bad_frames — распаковка видеокартой (на ноутбуке hw.py уберёт)
+    with ThreadPoolExecutor(3) as ex:                              # три проверки одновременно, а не по очереди
+        f_bad, f_lu, f_fc = ex.submit(G.bad_frames, path), ex.submit(lufs, path), ex.submit(frame_check, job, path)
+        bad, lu, fc = list(f_bad.result()), f_lu.result(), f_fc.result()
     pr = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,r_frame_rate,"
                                     "sample_rate:format=duration", "-of", "json", str(path)], capture_output=True, text=True).stdout)
     v = next(s for s in pr["streams"] if s["codec_type"] == "video")
@@ -638,10 +681,9 @@ def check(path: Path, job: dict) -> list:
     d = float(pr["format"]["duration"])
     if abs(d - want) > 0.15:
         bad.append(f"длительность {d:.2f} вместо {want:.2f}")
-    lu = lufs(path)
     if lu is None or not -16.5 <= lu <= -12.5:
         bad.append(f"громкость {lu} LUFS")
-    bad += frame_check(job, path)
+    bad += fc
     return bad
 
 
@@ -652,8 +694,13 @@ def prog(stage: str, done: int, total: int) -> None:
                              ensure_ascii=False), encoding="utf-8")
 
 
+PART = 1      # добор после сдачи (24.12: «ещё 200 штук») — новые папки …_p2, номера роликов с START + 1
+START = 0
+PREV = 0      # сид сданной партии: подписи-хуки продолжают круг с того места, где он кончился
+
+
 def out_dir(tag: str, total: int) -> Path:
-    return ROOT / "output" / f"2591_onestate_{CODE}_{tag.upper()}_{total}"
+    return ROOT / "output" / (f"2591_onestate_{CODE}_{tag.upper()}_{total}" + (f"_p{PART}" if PART > 1 else ""))
 
 
 def plan_all(tt: int, yt: int, seed: int) -> dict:
@@ -662,13 +709,16 @@ def plan_all(tt: int, yt: int, seed: int) -> dict:
         return json.loads(p.read_text(encoding="utf-8"))
     sts = stories()
     rng = random.Random(seed)
-    slots = [("tt", n) for n in range(1, tt + 1)] + [("yt", n) for n in range(1, yt + 1)]
+    slots = [("tt", n) for n in range(START + 1, START + tt + 1)] + [("yt", n) for n in range(START + 1, START + yt + 1)]
     order = []                                                      # истории по кругу, каждая ≈ поровну
     while len(order) < len(slots):
         r = sts[:]
         rng.shuffle(r)
         order += r
     use: dict = {}
+    if PREV:
+        for j in json.loads((WORK / f"plans_{PREV}.json").read_text(encoding="utf-8")).values():
+            use[j["key"]] = use.get(j["key"], 0) + 1
     plans = {}
     for (tag, n), st in zip(slots, order):
         k = use.get(st["key"], 0)
@@ -697,8 +747,11 @@ def batch(tt: int, yt: int, seed: int, jobs: int, reverse: bool) -> int:
         dest = d / f"onestate_kr_{j['tag']}_{j['n']:04d}_{ID}.mp4"
         try:
             for att in range(3):
+                t0 = time.time()
                 build(j, dest)
+                t1 = time.time()
                 bad = check(dest, j)
+                print(f"{key} {j['key']}: сборка {t1 - t0:.0f} с, проверка {time.time() - t1:.0f} с, брак {bad[:2]}", flush=True)
                 if not bad:
                     break
                 print(f"брак {key} (попытка {att + 1}): {bad[:4]}", flush=True)
@@ -733,7 +786,12 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=25910)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--reverse", action="store_true")
+    ap.add_argument("--part", type=int, default=1)
+    ap.add_argument("--start", type=int, default=0)
+    ap.add_argument("--prev", type=int, default=0)
     a = ap.parse_args()
+    global PART, START, PREV
+    PART, START, PREV = a.part, a.start, a.prev
     if a.cmd == "fetch":
         fetch()
     elif a.cmd == "prep":
@@ -752,6 +810,11 @@ def main() -> int:
             t = time.time()
             build(j, dest)
             print(dest.name, f"{time.time() - t:.1f} с", "брак:", check(dest, j), flush=True)
+    elif a.cmd == "plan":
+        pl = plan_all(a.tt, a.yt, a.seed)
+        from collections import Counter
+        print(len(pl), "планов;", dict(Counter(j["key"] for j in pl.values())), "; папки",
+              out_dir("tt", a.tt).name, out_dir("yt", a.yt).name)
     elif a.cmd == "batch":
         print("эта машина собрала", batch(a.tt, a.yt, a.seed, a.jobs, a.reverse))
     return 0

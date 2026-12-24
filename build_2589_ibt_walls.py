@@ -9,9 +9,11 @@
   * 7 историй, вся история одним экраном, один кегль на все 7, переносы по смыслу (| фраза, || предложение, ^ запасной);
   * схемы (по кругу):
       A  лицо 3 с → b-roll с игрой 3 с
-      B  лицо 3 с → b-roll 3 с + то же лицо дальше в круге в правом нижнем углу (реакция продолжается)
-      C  b-roll 3 с + лицо в круге в правом нижнем углу → это же лицо на весь экран 3 с
-    круг — внутри безопасной рамки (x ≤ 930, y ≤ 1535), под текстом; для B/C — b-roll, где телефон левее/по центру;
+      B  лицо 3 с → b-roll с игрой 3 с + этот же человек БЕЗ ФОНА крупно в правом нижнем углу (реакция продолжается)
+      C  b-roll 3 с + человек без фона в правом нижнем углу → лицо на весь экран 3 с
+    вырез (юзер 24.12: «не кружок, а без бг, фул вырезанный, в правом нижнем углу крупно, как на скиниве») — маски RVM
+    (output/_work/2589/matte_2589.py), низ — за краем кадра, лицо под текстом и левее колонки кнопок (правый край ≤ 930);
+    для B/C b-roll сдвинут/отзеркален так, чтобы телефон ушёл влево от человека;
   * музыка — noCID (пианино / акустика / кинематографичная), −14 LUFS в два прохода.
 Уникализация не включена.
 
@@ -44,12 +46,23 @@ NF = int(round(DUR * FPS))                                     # 180
 HALF = NF // 2                                                  # 90 = 3 с
 WORK = ROOT / "output" / "_work" / ID
 NOCID = ROOT / "downloads" / "yt_music_fix_1119" / "noCID"
-TRACKS = [str(NOCID / f) for f in ("piano_508963.mp3", "sadpiano_575883.mp3", "warm_acoustic_232912.mp3",
-                                   "trailer_524357.mp3", "trailer_576568.mp3", "lofi_568164.mp3", "lofi_573883.mp3")]
+FRESH = ROOT / "downloads" / "2589" / "music_fresh"            # юзер 24.12: «песни не оч, подбери свежие и нормальные»
+TRACKS = [str(FRESH / f) for f in (                             # Pixabay 2026 г., популярные, без Content ID (проверено по ld+json)
+    "hiphop_magic_628139.mp3", "partypop_624646.mp3", "indiepop_644527.mp3", "feelgood_vocal_634251.mp3",
+    "funky_647887.mp3", "dreampop_vocal_613622.mp3", "lofi_strut_578499.mp3", "dancepop_611603.mp3",
+    "hiphop_summer_567440.mp3", "indierock_592192.mp3")]
 PARTS = [("TT", 600), ("IG", 20)]
-YLIM = 1262                                                     # низ текста: ниже — круг с лицом и телефон с игрой
-PIP_D = 250                                                     # круг с лицом
-PIP_X, PIP_Y = 930 - PIP_D, 1535 - PIP_D                        # правый нижний угол безопасной рамки
+PART = 1                                                        # 2 = добор 24.12 (Карина: «+ ещё 600/20», текст по центру):
+#                                                                 свои сиды, папки …_p2, номера с 0601 / 0021, свои заявки
+YLIM = 1130                                                     # низ текста: ниже — человек без фона и телефон с игрой
+PIP_D = 250                                                     # (старый круг — больше не используется)
+PIP_X, PIP_Y = 930 - PIP_D, 1535 - PIP_D
+MATTE = WORK / "matte"                                          # маски RVM + лица (matte_2589.py)
+CUT_FX = 768                                                    # центр лица выреза по x (правый край лица ≤ 940)
+CUT_FWMAX = 345                                                 # ширина лица выреза, px — «крупно» (≈ треть кадра)
+CUT_KC = 1.45                                                   # нижний край кадра = грудь: центр лица + 1,45 ширины лица
+YC = 960                                                        # Карина 24.12: «текст прям на середину, не сверху» — центр блока
+CENTER = True                                                   #   = центр кадра (± 14 px); вырез и b-roll — как в сданной версии
 
 T = {
     1: "so i asked my coworker if she wanted tacos and she goes, “i can’t go right now, there’s a line out the door.” i actually got up and looked down the hallway. nobody. she goes, “can you just bring me two?” when i got back, she was still at her desk. she turned her phone around and there really was a line. at her bank in Idle Bank Tycoon. anyway i put her tacos down and told her the total was at the front of the line.",
@@ -76,7 +89,8 @@ B.pack.cache_clear()
 B.px_all.cache_clear()
 for _k in T:                                                    # слова и знаки — ровно как в ТЗ
     assert " ".join(B.words(p) for s in B.sentences(_k) for p in s).split() == T[_k].split(), _k
-PIP_OK = {"R09", "R11", "R16", "R17", "R18"}                    # b-roll, где телефон левее/по центру (круг справа его не закрывает)
+PIP_OK = {"R09", "R11", "R12", "R13", "R15"}                    # b-roll под вырез: телефон небольшой и после зеркала/сдвига — слева
+#                                                                 (R16/R17/R18 — телефон крупный по центру, голова закрывает экран)
 
 
 # ---------------- круг с лицом ----------------
@@ -105,6 +119,48 @@ def pip_assets() -> tuple[Path, Path]:
     return mp, rp
 
 
+def layer_center(k: int, dy: int) -> tuple[Path, int, int]:
+    """Слой текста, блок по центру кадра: середина видимых букв = YC + (dy − 14)."""
+    import hashlib
+    B.LAY.mkdir(parents=True, exist_ok=True)
+    px = B.PX
+    lines = B.pack(k, px)
+    hid = hashlib.md5("\n".join(lines).encode()).hexdigest()[:8]
+    png = B.LAY / f"C{k}_{px}_{dy}_{hid}.png"
+    xy = png.with_suffix(".xy")
+    if png.exists() and xy.exists():
+        x, y = map(int, xy.read_text().split())
+        return png, x, y
+    font, a = B.R._load_font(px), B.adv(px)
+    yc = YC + dy - 14
+
+    def draw(y0: int) -> Image.Image:
+        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        y = y0
+        for ln in lines:
+            lw = B.A._line_width_mixed(ln, font, px, B.STROKE)
+            B.A._draw_line_mixed(img, d, int((W - lw) / 2), y, ln, font, px, B.STROKE)
+            y += a
+        return img
+    y0 = yc - B.text_h(k, px) // 2
+    img = draw(y0)
+    bb = img.getbbox()
+    shift = round(yc - (bb[1] + bb[3]) / 2)
+    if abs(shift) > 1:
+        img = draw(y0 + shift)
+    if bad := B.check_overlay(img):
+        raise SystemExit(f"текст {k} вне безопасной зоны: {bad}")
+    img = B.add_shadow(img, blur=7, opacity=0.55, offset=(0, 3), grow=2, pad=0)
+    bb = img.getbbox()
+    x0, y0 = bb[0] // 2 * 2, bb[1] // 2 * 2
+    tmp = png.with_name(png.stem + f".{random.randrange(10 ** 9)}.png")
+    img.crop((x0, y0, bb[2], bb[3])).save(tmp, compress_level=1)
+    tmp.replace(png)
+    xy.write_text(f"{x0} {y0}")
+    return png, x0, y0
+
+
 # ---------------- план ----------------
 def seg_face(rng: random.Random, use: dict) -> dict:
     """Лицо на весь экран 3 с (клипы пула — по 120 кадров)."""
@@ -126,48 +182,128 @@ def face_box(rng: random.Random) -> dict:
     return dict(x0=x0, y0=y0, w=w, h=h, z=round(H / h, 4))
 
 
-def seg_pip(rng: random.Random, face: dict) -> dict:
-    """Круг: тот же человек (та же съёмка), другой клип — реакция продолжается в углу."""
+@functools.lru_cache(maxsize=None)
+def face_db() -> dict:
+    """Лицо клипа (центр x, y, ширина — доли кадра) из matte/<клип>.json; только клипы с готовой маской."""
+    return {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in MATTE.glob("v_*.json")
+            if (MATTE / f"{f.stem}_a.mp4").exists()}
+
+
+def even(v: float) -> int:
+    return int(round(v / 2)) * 2
+
+
+def seg_pip(rng: random.Random, face: dict, k: int, dy: int, mirror: bool) -> dict:
+    """Человек без фона: тот же человек (та же съёмка), другой клип — реакция продолжается в правом нижнем углу.
+    Масштаб — по ширине лица (крупно), лицо — сразу под текстом, низ выреза — за краем кадра."""
+    fdb = face_db()
     who2 = (face["who"], Path(face["path"]).name.split("_IMG")[0])
-    same = [c for c in B.faces() if (B.person(c), c.split("_IMG")[0]) == who2 and str(B.POOL / c) != face["path"]] or \
-           [Path(face["path"]).name]
+    ok = [c for c in B.faces() if fdb.get(Path(c).stem) and (MATTE / f"{Path(c).stem}_a.mp4").exists()]
+    same = [c for c in ok if (B.person(c), c.split("_IMG")[0]) == who2 and str(B.POOL / c) != face["path"]] or \
+           [c for c in ok if B.person(c) == face["who"]] or ok
     c = rng.choice(same)
     n = B.META[c]["n"]
-    side = int(W / rng.uniform(1.0, 1.12)) // 2 * 2
-    cy = max(0, min(H - side, int(H * 0.40) - side // 2)) // 2 * 2
-    return dict(path=str(B.POOL / c), f0=rng.randint(0, max(0, n - HALF - 2)), x0=(W - side) // 2 // 2 * 2, y0=cy, side=side)
+    fx, fy, fw = fdb[Path(c).stem]
+    if mirror:
+        fx = 1 - fx
+    top = B.Y0 + dy + B.text_h(k, B.PX) + 26                     # верх головы — ниже текста
+    # низ кадра режет по груди (диван/подушки/колени исходника — за краем), лицо как можно крупнее, макушка — под текстом
+    fwo = min(CUT_FWMAX, (H - top) / (CUT_KC + 0.95)) * rng.uniform(0.95, 1.0)
+    cs = min(1.15, max(0.36, fwo / (fw * W)))
+    cw, ch = even(W * cs), even(H * cs)
+    fwo = fw * cw
+    ty = H - CUT_KC * fwo
+    tx = CUT_FX + rng.uniform(-12, 8)
+    x, y = even(tx - fx * cw), even(ty - fy * ch)
+    if y + ch < H:                                                # низ выреза — всегда за краем кадра
+        y = H - ch
+    return dict(path=str(B.POOL / c), matte=str(MATTE / f"{Path(c).stem}_a.mp4"), f0=rng.randint(0, max(0, n - HALF - 2)),
+                cw=cw, ch=ch, x=x, y=y, fw=round(fwo))
 
 
 def seg_broll(rng: random.Random, use: dict, pip: bool) -> dict:
-    keep = B.GAME
-    if pip:
-        keep = [g for g in B.GAME if g[0] in PIP_OK]
     old = B.GAME
-    B.GAME = keep
+    if pip:
+        B.GAME = [g for g in old if g[0] in PIP_OK]
     try:
         s = B.seg_broll(rng, HALF, use)
     finally:
         B.GAME = old
+    if pip:                                   # телефон — влево от человека (центр 0,28–0,34 кадра): зеркало + сдвиг кропа
+        g = next(g for g in B.GAME if g[0] == s["clip"])
+        tr = [x for x in phone_x()[s["clip"]][s["f0"]:s["f0"] + HALF] if x is not None]
+        pxm = sorted(tr)[len(tr) // 2] if tr else g[3]          # где экран игры в этом куске (по розовому цвету игры)
+        z = rng.uniform(1.10, 1.18)
+        w, h = int(W / z) // 2 * 2, min(H, -int(-(H / z) // 2) * 2)
+        bm = pxm > 0.5
+        tgt = rng.uniform(0.28, 0.34) * W
+        x0 = pxm * W - ((W - tgt) if bm else tgt) / (H / h)
+        x0 = int(min(max(x0, 0), W - w)) // 2 * 2
+        s.update(x0=x0, y0=0, w=w, h=h, z=round(H / h, 4), bmir=bm, phone=round(pxm, 3))   # кроп сверху: телефон ниже, под текстом
     return s
 
 
-def variant(rng: random.Random, plat: str, n: int, k: int, scheme: str, use: dict) -> dict:
+@functools.lru_cache(maxsize=None)
+def phone_x() -> dict:
+    """Центр экрана игры по x (доля кадра) в каждом кадре b-roll — output/_work/2589/phone_x.json."""
+    return json.loads((WORK / "phone_x.json").read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=None)
+def good_starts(tr: str) -> tuple:
+    """Старты музыки: окна 6 с с громкостью не ниже 60-го процентиля трека (припев/основная часть, не тихое вступление)."""
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", tr, "-ac", "1", "-ar", "8000", "-f", "f32le", "-"], capture_output=True).stdout
+    x = np.frombuffer(raw, np.float32)
+    sec = np.sqrt((x[:len(x) // 8000 * 8000].reshape(-1, 8000) ** 2).mean(1))
+    n = len(sec) - int(DUR) - 1
+    win = np.array([sec[i:i + int(DUR)].mean() for i in range(max(1, n))])
+    thr = np.percentile(win, 60)
+    st = tuple(float(i) + 0.5 for i in range(len(win)) if win[i] >= thr and i >= 1)
+    return st or (0.5,)
+
+
+def variant(rng: random.Random, plat: str, n: int, k: int, scheme: str, use: dict, track: str | None = None) -> dict:
     face = seg_face(rng, use)
-    pip = seg_pip(rng, face) if scheme in "BC" else None
+    mirror, dy = rng.random() < 0.5, rng.choice([0, 14, 28])
+    pip = seg_pip(rng, face, k, dy, mirror) if scheme in "BC" else None
     br = seg_broll(rng, use, scheme in "BC")
     assert face["z"] <= B.ZMAX + 1e-6 and br["z"] <= B.ZMAX + 1e-6
-    tr = rng.choice(TRACKS)
-    return dict(plat=plat, n=n, k=k, scheme=scheme, face=face, pip=pip, broll=br, mirror=rng.random() < 0.5,
-                bri=round(rng.uniform(-0.12, -0.06), 3), dy=rng.choice([0, 14, 28]), track=tr,
-                ss=round(rng.uniform(0.5, max(0.6, B.tlen(tr) - DUR - 1.0)), 2))
+    tr = track or TRACKS[n % len(TRACKS)]
+    return dict(plat=plat, n=n, k=k, scheme=scheme, face=face, pip=pip, broll=br, mirror=mirror, center=CENTER,
+                bri=round(rng.uniform(-0.12, -0.06), 3), dy=dy, track=tr,
+                ss=round(rng.choice(good_starts(tr)) + rng.uniform(-0.3, 0.3), 2))
+
+
+def cut_fade(v: dict) -> Path:
+    """Мягкий край выреза там, где край исходника внутри нашего кадра (руки/волосы упираются в край исходника) —
+    без ровной вертикальной линии."""
+    q = v["pip"]
+    cw, ch, x = q["cw"], q["ch"], q["x"]
+    sides = ("l" if x > 0 else "") + ("r" if x + cw < W else "")
+    dst = WORK / "layers" / f"cutfade2_{cw}x{ch}_{sides or 'n'}.png"
+    if not dst.exists():
+        import numpy as np
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        u = np.clip(np.arange(cw) / (0.14 * cw), 0, 1)
+        u = u * u * (3 - 2 * u)
+        row = np.ones(cw, np.float32)
+        if "l" in sides:
+            row *= u
+        if "r" in sides:
+            row *= u[::-1]
+        tmp = dst.with_suffix(f".{random.randrange(10 ** 9)}.png")
+        Image.fromarray(np.tile((row * 255).astype(np.uint8), (ch, 1)), "L").save(tmp)
+        tmp.replace(dst)
+    return dst
 
 
 def plan_rows() -> list[dict]:
     rows = []
     for plat, cnt in PARTS:
         for i in range(cnt):
-            rng = random.Random(f"{ID}-{plat}-{i}")
-            k = (i + (3 if plat == "IG" else 0)) % 7 + 1
+            rng = random.Random(f"{ID}-{plat}-{i}" if PART == 1 else f"{ID}-p{PART}-{plat}-{i}")
+            k = (i + (3 if plat == "IG" else 0) + (PART - 1) * 2) % 7 + 1
             scheme = "ABC"[(i // 7 + (1 if plat == "IG" else 0)) % 3]
             rows.append(variant(rng, plat, i, k, scheme, {}))
     return rows
@@ -175,13 +311,14 @@ def plan_rows() -> list[dict]:
 
 def out_path(plat: str, i: int) -> Path:
     cnt = dict(PARTS)[plat]
-    return ROOT / "output" / f"{ID}_idlebank_{plat}_{cnt}" / f"{ID}_idlebank_{plat.lower()}_{i + 1:04d}.mp4"
+    suf = f"_p{PART}" if PART > 1 else ""
+    return ROOT / "output" / f"{ID}_idlebank_{plat}_{cnt}{suf}" / f"{ID}_idlebank_{plat.lower()}_{i + 1 + (PART - 1) * cnt:04d}.mp4"
 
 
 # ---------------- сборка ----------------
 def render(v: dict, dest: Path) -> None:
     from core.farm_node import local_dir
-    png, tx, ty = B.layer(v["k"], v["dy"])
+    png, tx, ty = (layer_center if v.get("center") else B.layer)(v["k"], v["dy"])
     f, b = v["face"], v["broll"]
     ins, fc = [], []
     fcrop = (f["x0"], f["y0"], f["w"], f["h"]) if f["z"] > 1.001 else None
@@ -189,26 +326,27 @@ def render(v: dict, dest: Path) -> None:
     bcrop = (b["x0"], b["y0"], b["w"], b["h"]) if b["z"] > 1.001 else None
     ins += G.gpu_input(Path(b["path"]), crop=bcrop, resize=(W, H) if bcrop else None)            # 1: b-roll
     mir = ",hflip" if v["mirror"] else ""
+    bmir = ",hflip" if b.get("bmir", v["mirror"]) else ""
     sch = v["scheme"]
     fc.append(f"[0:v]fps={FPS},trim=start_frame={f['f0']}:end_frame={f['f0'] + HALF},setpts=PTS-STARTPTS{mir},"
               f"eq=brightness={v['bri']:.3f},format=yuv420p,setsar=1[ff]")
-    fc.append(f"[1:v]fps={FPS},trim=start_frame={b['f0']}:end_frame={b['f0'] + HALF},setpts=PTS-STARTPTS,"
+    fc.append(f"[1:v]fps={FPS},trim=start_frame={b['f0']}:end_frame={b['f0'] + HALF},setpts=PTS-STARTPTS{bmir},"
               f"eq=brightness={v['bri']:.3f},format=yuv420p,setsar=1[br]")
     fc.append("[br][ff]concat=n=2:v=1:a=0[bg0]" if sch == "C" else "[ff][br]concat=n=2:v=1:a=0[bg0]")
     n_in = 2
-    if sch in "BC":
+    if sch in "BC":                                               # человек без фона в правом нижнем углу
         q = v["pip"]
-        mp, rp = pip_assets()
-        ins += G.gpu_input(Path(q["path"]), crop=(q["x0"], q["y0"], q["side"], q["side"]), resize=(PIP_D, PIP_D))   # 2
-        ins += ["-i", str(mp), "-i", str(rp)]                                                                    # 3, 4
-        shift = f",setpts=PTS+{HALF / FPS:.4f}/TB" if sch == "B" else ""
-        fc.append(f"[2:v]fps={FPS},trim=start_frame={q['f0']}:end_frame={q['f0'] + HALF},setpts=PTS-STARTPTS{mir},"
-                  f"eq=brightness={v['bri']:.3f},format=yuva420p[pf]")
-        fc.append(f"[3:v]format=gray,loop=loop=-1:size=1,trim=end_frame={HALF},setpts=PTS-STARTPTS[pm]")
-        fc.append(f"[pf][pm]alphamerge{shift}[pip]")
-        fc.append(f"[4:v]loop=loop=-1:size=1,trim=end_frame={HALF},setpts=PTS-STARTPTS{shift}[ring]")
-        fc.append(f"[bg0][pip]overlay={PIP_X}:{PIP_Y}:eof_action=pass:format=auto[bg1]")
-        fc.append(f"[bg1][ring]overlay={PIP_X - 24}:{PIP_Y - 24}:eof_action=pass:format=auto,format=yuv420p[bg]")
+        ins += G.gpu_input(Path(q["path"]), resize=(q["cw"], q["ch"]))                                         # 2
+        ins += G.gpu_input(Path(q["matte"]), resize=(q["cw"], q["ch"]))                                        # 3
+        ins += ["-i", str(cut_fade(v))]                                                                        # 4
+        n0 = HALF if sch == "B" else 0
+        tl = f"trim=start_frame={q['f0']}:end_frame={q['f0'] + HALF},setpts=PTS-STARTPTS"
+        st = f"settb=1/{FPS},setpts=N+{n0}"
+        fc.append(f"[2:v]fps={FPS},{tl}{mir},eq=brightness={v['bri']:.3f},setsar=1,{st},format=yuva420p[cf]")
+        fc.append(f"[3:v]fps={FPS},{tl}{mir},setsar=1,{st},format=gray[ca0]")
+        fc.append(f"[4:v]format=gray,loop=loop={HALF}:size=1:start=0,trim=end_frame={HALF},{st}[gr]")
+        fc.append("[ca0][gr]blend=all_mode=multiply[ca];[cf][ca]alphamerge[cut]")
+        fc.append(f"[bg0][cut]overlay={q['x']}:{q['y']}:eof_action=pass:format=auto,format=yuv420p[bg]")
         n_in = 5
     else:
         fc.append("[bg0]null[bg]")
@@ -241,7 +379,6 @@ def text_sheet() -> Path:
         bg = Image.new("RGB", (W, H), (200, 200, 196))
         im = Image.open(png)
         bg.paste(im, (x, y), im)
-        ImageDraw.Draw(bg).ellipse((PIP_X, PIP_Y, PIP_X + PIP_D, PIP_Y + PIP_D), outline=(255, 0, 0), width=4)
         tiles.append(bg.resize((W // 3, H // 3)))
     sheet = Image.new("RGB", (len(T) * W // 3, H // 3), (20, 20, 20))
     for i, t in enumerate(tiles):
@@ -254,20 +391,24 @@ def text_sheet() -> Path:
 def test() -> int:
     out = WORK / "test"
     out.mkdir(parents=True, exist_ok=True)
-    for f in out.glob("*.mp4"):
-        f.unlink()
+    old = list(out.glob("*.mp4"))
+    if old:
+        arch = out / "_old" / time.strftime("%m%d_%H%M")
+        arch.mkdir(parents=True, exist_ok=True)
+        for f in old + list(out.glob("plans.json")):
+            f.replace(arch / f.name)
     use: dict = {}
     rows = []
-    for j in range(9):
-        rng = random.Random(f"{ID}-test-{j}")
-        rows.append(variant(rng, "TT", j, j % 7 + 1, "ABC"[j % 3], use))
+    for j in range(7):
+        rng = random.Random(f"{ID}-testc-{j}")
+        rows.append(variant(rng, "TT", j, j + 1, "ABC"[j % 3], use))
 
     def one(v):
         dest = out / f"{ID}_t{v['n'] + 1}_{v['scheme']}_k{v['k']}.mp4"
         render(v, dest)
         return dest, v
     t0 = time.time()
-    with ThreadPoolExecutor(5) as ex:
+    with ThreadPoolExecutor(3) as ex:
         res = list(ex.map(one, rows))
     for d, v in res:
         print(d.name, Path(v["face"]["path"]).stem, v["pip"] and Path(v["pip"]["path"]).stem, v["broll"]["clip"], flush=True)
@@ -279,12 +420,11 @@ def test() -> int:
 def batch(jobs: int, reverse: bool) -> int:
     from core.farm_node import Claims, Progress
     rows = plan_rows()
-    cl = Claims(WORK / "claims")
-    prog = Progress(f"build_{ID}_ibt_walls.py")
+    cl = Claims(WORK / ("claims" if PART == 1 else f"claims_p{PART}"))
+    prog = Progress(f"build_{ID}_ibt_walls.py" + (f" p{PART}" if PART > 1 else ""))
     for k in T:
         for dy in (0, 14, 28):
-            B.layer(k, dy)
-    pip_assets()
+            (layer_center if CENTER else B.layer)(k, dy)
     made, t0 = [0], time.time()
 
     def one(v):
@@ -325,7 +465,10 @@ def main() -> int:
     ap.add_argument("--batch", action="store_true")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--reverse", action="store_true")
+    ap.add_argument("--part", type=int, default=1)
     a = ap.parse_args()
+    global PART
+    PART = a.part
     WORK.mkdir(parents=True, exist_ok=True)
     B.PX = B.px_all(YLIM)
     if a.sheet:

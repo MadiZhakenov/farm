@@ -50,6 +50,19 @@ a.r:hover{text-decoration:none;background:#161b22}
 svg.sp{display:block;flex:none}
 .more{display:block;width:100%;margin-top:14px;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;font-size:14px;color:#c9d1d9;cursor:pointer}.more:hover{border-color:#58a6ff}
 .sub{margin-top:12px}
+.fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px;align-items:start}
+.f{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:16px;min-width:0}
+.f h2{margin:0;font-size:17px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
+.f .st{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:5px;color:#8b949e;font-size:12.5px}
+.f .st .g{color:#56d364;font-weight:600}.f .st .o{color:#f0883e;font-weight:600}
+.f .q{margin:12px 0 0;padding:0;list-style:none}.f .q li{font-size:14.5px;line-height:1.45;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.f .q li+li{margin-top:7px;color:#adbac7}
+.pics{display:flex;gap:10px;margin:14px -16px 0;padding:0 16px;overflow-x:auto;scrollbar-width:none}.pics::-webkit-scrollbar{display:none}
+.pics .v{flex:none;width:118px}.pics .v .pic{border-radius:10px}.pics .v .ft{left:8px;right:8px;bottom:7px}.pics .v .ft b{font-size:13.5px}.pics .v .ft span{font-size:11.5px}
+.f .idea{margin-top:14px;padding:12px 14px}.f .idea p{margin:4px 0 0}.f .idea p+p{margin-top:8px}
+.nr{display:flex;gap:14px}.nr .v{flex:none;width:112px}.nr .v .pic{border-radius:10px}.nr .v .ft{left:8px;right:8px;bottom:7px}.nr .v .ft b{font-size:13.5px}.nr .v .ft span{font-size:11.5px}.nt{min-width:0;flex:1}
+.nt .ot{margin:10px 0 0;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.snd{margin-top:16px}.snd p{margin:8px 0 0;font-size:14.5px;overflow-wrap:anywhere}.snd a{color:#79c0ff}
+.f details{margin-top:12px;border-top:0;padding-top:0}.f details dl{margin:4px 0 0}.f details dt{color:#8b949e;font-size:12.5px;margin-top:10px}.f details dd{margin:2px 0 0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 details{margin-top:26px;border-top:1px solid #21262d;padding-top:14px}summary{cursor:pointer;color:#8b949e;font-size:13.5px}summary:hover{color:#e6edf3}
 details ul{margin:8px 0 0;padding-left:18px;color:#8b949e;font-size:13px;line-height:1.5}details+details{margin-top:14px}
 .empty{color:#8b949e;font-size:13px;padding:22px 14px;border:1px dashed #30363d;border-radius:10px;margin-top:14px;text-align:center}
@@ -70,7 +83,7 @@ details ul{margin:8px 0 0;padding-left:18px;color:#8b949e;font-size:13px;line-he
 .plx dl{margin:18px 0 0}.plx dt{color:#8b949e;font-size:12.5px;margin-top:14px}.plx dd{margin:3px 0 0;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
 .go{display:inline-block;margin-top:20px;background:#21262d;border:1px solid #30363d;border-radius:8px;padding:10px 16px;color:#e6edf3;font-size:14px}.go:hover{border-color:#58a6ff;text-decoration:none}
 @media (max-width:1000px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:800px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.list{grid-template-columns:minmax(0,1fr)}
+@media (max-width:800px){.fl{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.list{grid-template-columns:minmax(0,1fr)}
 .plb{display:block;overflow-y:auto;padding-top:0}.plv{height:62vh;height:62dvh;width:100%;max-width:none;aspect-ratio:auto}.plx{overflow:visible;padding:16px 0 0}.plx h2{font-size:17px}}
 @media (max-width:600px){body{padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 h1{font-size:18px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 10px}
@@ -79,7 +92,7 @@ h1{font-size:18px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 1
 @media (prefers-reduced-motion:reduce){.v .pic img{transition:none}}
 </style></head><body><div class="w">
 <header class="top"><h1>📈 Тренды</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends" class="on"><i>📈</i><span>Тренды</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=5"></script>
-<div class="info"><div class="m" id="CMP">TikTok: что растёт сегодня</div><select id="DAY" title="день сбора" aria-label="день сбора"></select></div>
+<div class="info"><div class="m" id="CMP">Популярное в TikTok под наши проекты</div><select id="DAY" title="день сбора" aria-label="день сбора"></select></div>
 <div id="RUN"></div>
 <div class="seg" id="SEG" hidden></div>
 <div id="BODY"></div>
@@ -100,7 +113,7 @@ const ruDay=d=>d?d.slice(8,10)+"."+d.slice(5,7):"";
 const CN={US:"США",GB:"Англия",CA:"Канада",AU:"Австралия",DE:"Германия",FR:"Франция",KR:"Корея",MX:"Мексика",BR:"Бразилия",JP:"Япония",ES:"Испания",IT:"Италия"};
 const land=c=>CN[c]||c;
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
-let D=null,SIG="",F={tab:"v",type:"",country:"",ind:"",period:"7",fresh:false,niche:"",n:{}};
+let D=null,SIG="",F={tab:"p",prod:"",old:"v",type:"",country:"",ind:"",period:"7",fresh:false,niche:"",n:{}};
 
 function spark(curve){            // одна линия: популярность хештега по дням (0…100 внутри периода)
   const w=72,h=26,p=3,ns="http://www.w3.org/2000/svg";
@@ -180,16 +193,91 @@ function tabAuthors(d,B){
   else B.append(el("div","empty","Авторов пока нет."));
 }
 
-const TABS=[["v","Ролики",tabVideos],["t","Хештеги",tabTags],["s","Звуки",tabSounds],["a","Авторы",tabAuthors]];
+// ---- форматы под наши продукты (trends/library.json): текст дословно, ролики, как сделать у нас
+const pname=(d,id)=>{const p=(d.lib.products||[]).find(p=>p.id===id);return p?p.name:id};
+const lines=t=>String(t||"").split(" | ").map(x=>x.trim()).filter(Boolean);
+const best=f=>Math.max(0,...f.clips.map(c=>c.plays||0));
+const people=f=>new Set(f.clips.map(c=>c.handle)).size;
+function trend(f){                 // состояние мема считаем по числу авторов за 7 дней и за 7 дней до того
+  const a=f.authors,b=f.authors_prev;if(a==null)return null;
+  return b<=1?["g","новый"]:a>=b*1.15?["g","растёт"]:a<=b*.7?["o","угасает"]:["","держится"]}
+const asClip=(f,c,d)=>({video:c.video,cover:c.cover,author:c.handle,views_life:c.plays,views_delta:c.grow,likes:c.likes,shares:c.shares,saves:c.saves,duration:c.duration,url:c.url,is_ad:c.is_ad,
+  analysis:{type:f.name,hook:lines(f.hook)[0],fit:Object.entries(f.ours||{}).map(([p,t])=>({project:pname(d,p),idea:t})),structure:f.montage,why:f.why,note:f.note,
+    music_fact:f.sound||(c.music_original?"оригинальный звук автора":[c.music_title,c.music_author].filter(Boolean).join(", "))}});
+function formatCard(f,d){
+  const b=el("section","f"),t=trend(f),st=el("div","st"),n=people(f);b.append(el("h2",null,f.name));
+  if(t){st.append(el("span",t[0],cap(t[1])),el("span",null,plur(f.authors,"автор","автора","авторов")+" за неделю"+(f.authors_prev>1?", неделей раньше "+f.authors_prev:"")))}
+  else st.append(el("span",null,f.clips.every(c=>c.is_ad)?"купленная реклама":n>1?"снимают разные авторы: "+n+(n>=3?" и больше":""):"пока один автор"));
+  const g=f.clips.reduce((s,c)=>s+(c.grow>0?c.grow:0),0);if(g)st.append(el("span","g","+"+short(g)+" с прошлого замера"));b.append(st);
+  const q=el("ul","q");for(const x of lines(f.hook))q.append(el("li",null,x));b.append(q);
+  const all=f.clips.map(c=>asClip(f,c,d)),P=el("div","pics");
+  all.forEach((v,i)=>{const c=el("button","v"),pic=el("span","pic"),ft=el("span","ft");c.type="button";c.setAttribute("aria-label","открыть ролик @"+v.author);
+    if(v.cover){const im=el("img");im.loading="lazy";im.alt="";im.src=v.cover;pic.append(im)}
+    ft.append(el("b",null,"▶ "+short(v.views_life)),el("span",null,v.duration?v.duration+" с":""));pic.append(ft);c.append(pic);c.onclick=()=>plOpen(all,i);P.append(c)});
+  b.append(P);
+  const own=Object.entries(f.ours||{}).filter(([p])=>!F.prod||F.tab!=="p"||p===F.prod);
+  if(own.length){const I=el("div","idea");I.append(el("h3",null,"Как сделать у нас"));for(const [p,x] of own){const z=el("p");z.append(el("b",null,pname(d,p)+". "),document.createTextNode(x));I.append(z)}b.append(I)}
+  const m=el("details"),L=el("dl");m.append(el("summary",null,"Монтаж, звук и почему смотрят"));
+  for(const [k,x] of [["Монтаж",f.montage],["Звук",f.sound],["Почему смотрят",f.why],["Важно",f.note]])if(x)L.append(el("dt",null,k),el("dd",null,x));
+  m.append(L);b.append(m);return b}
+const order=(a,b)=>{const k=f=>f.clips.length&&f.clips.every(c=>c.is_ad)?0:people(f)>1?2:1;return k(b)-k(a)||best(b)-best(a)};
+function tabProducts(d,B){
+  const fs=d.lib.formats||[],has=(f,p)=>p in (f.ours||{}),cnt=p=>fs.filter(f=>has(f,p)).length;
+  B.append(chips([["","Все",fs.filter(f=>f.kind==="product").length],...(d.lib.products||[]).filter(p=>cnt(p.id)).map(p=>[p.id,p.name,cnt(p.id)])],F.prod,v=>{F.prod=v}));
+  const show=fs.filter(f=>F.prod?has(f,F.prod):f.kind==="product").sort(order);
+  if(!show.length){B.append(el("div","empty",d.lib.error?"Библиотека форматов не читается: "+d.lib.error:"Форматов пока нет."));return}
+  const l=el("div","fl");for(const f of show)l.append(formatCard(f,d));B.append(l)}
+function tabMemes(d,B){
+  const w={"новый":0,"растёт":1,"держится":2,"угасает":3},fs=(d.lib.formats||[]).filter(f=>f.kind==="meme").sort((a,b)=>w[trend(a)[1]]-w[trend(b)[1]]||b.authors-a.authors);
+  B.append(el("div","m sub","Мемы, которые авторы повторяют прямо сейчас. Свежие первыми."));
+  const l=el("div","fl");for(const f of fs)l.append(formatCard(f,d));B.append(l)}
+// ---- «Новое»: что нашёл ночной поиск (trends/find.py + night.py); идеи дописывает чат (night_cards.json)
+const ru=d=>d.slice(8,10)+"."+d.slice(5,7);
+const tidy=t=>String(t||"").replace(/#\S+/g," ").replace(/\s+/g," ").trim();
+function newCard(c,name){
+  const b=el("section","f nw"),v={video:c.video,cover:c.cover,author:c.handle,views_life:c.plays,likes:c.likes,shares:c.shares,saves:c.saves,duration:c.sec,url:c.url,site:c.site,
+    analysis:{type:c.type||"",hook:c.hook||tidy(c.desc),onscreen:c.onscreen,fit:c.idea?[{project:name,idea:c.idea}]:[],structure:c.structure,why:c.why,music_fact:c.music_fact}};
+  const row=el("div","nr"),P=el("button","v"),pic=el("span","pic"),ft=el("span","ft"),R=el("div","nt");P.type="button";P.setAttribute("aria-label","открыть ролик");
+  if(c.cover){const im=el("img");im.loading="lazy";im.alt="";im.src=c.cover;pic.append(im)}
+  ft.append(el("b",null,"▶ "+short(c.plays)),el("span",null,c.sec?c.sec+" с":""));pic.append(ft);P.append(pic);P.onclick=()=>plOpen([v],0);
+  R.append(el("h2",null,c.name||tidy(c.onscreen||c.desc)||"Без подписи"));
+  const st=el("div","st");st.append(el("span",null,name),el("span",null,c.site==="youtube"?"YouTube":"TikTok"));
+  if(c.followers)st.append(el("span",null,short(c.followers)+" подписчиков"));R.append(st);
+  if(c.onscreen&&c.name)R.append(el("p","ot",c.onscreen));
+  row.append(P,R);b.append(row);
+  if(c.idea){const I=el("div","idea");I.append(el("h3",null,"Как сделать у нас"),el("p",null,cap(c.idea)));b.append(I)}
+  if(c.structure||c.why){const m=el("details"),L=el("dl");m.append(el("summary",null,"Монтаж и почему смотрят"));
+    for(const [k,x] of [["Монтаж",c.structure],["Почему смотрят",c.why]])if(x)L.append(el("dt",null,k),el("dd",null,x));m.append(L);b.append(m)}
+  return b}
+function tabNew(d,B){
+  const N=d.lib.nights||[],all=N.flatMap(n=>n.clips).filter(c=>c.fits!==false),nm=id=>id==="memes"?"Мемы":pname(d,id);
+  if(!all.length){B.append(el("div","empty","Ночной поиск ещё ничего не принёс. Он идёт каждый день в 5:00."));return}
+  const ids=[...(d.lib.products||[]).map(p=>p.id),"memes"].filter(i=>all.some(c=>c.product===i));
+  if(F.nprod&&!ids.includes(F.nprod))F.nprod="";
+  B.append(chips([["","Все",all.length],...ids.map(i=>[i,nm(i),all.filter(c=>c.product===i).length])],F.nprod||"",v=>{F.nprod=v}));
+  for(const n of N){const cs=n.clips.filter(c=>c.fits!==false&&(!F.nprod||c.product===F.nprod)).sort((a,b)=>b.plays-a.plays);if(!cs.length)continue;
+    B.append(el("div","m sub","Ночь на "+ru(n.day)+(n.stat&&n.stat.seen?" · просмотрено "+plur(n.stat.seen,"ролик","ролика","роликов"):"")+"."));
+    const l=el("div","fl");for(const c of cs)l.append(newCard(c,nm(c.product)));B.append(l);
+    if(!F.nprod&&(n.sounds||[]).some(s=>s.name)){const x=el("section","f snd");x.append(el("h2",null,"Один звук у разных авторов"));
+      for(const s of n.sounds.filter(s=>s.name)){const a=el("a",null,s.name),r=el("p");a.href=s.url;a.target="_blank";a.rel="noopener";r.append(a,document.createTextNode(" · "+plur(s.authors,"автор","автора","авторов")+" · "+short(s.plays)+" просмотров"));x.append(r)}
+      B.append(x)}}}
+const OLD=[["v","Ролики",tabVideos],["t","Хештеги",tabTags],["s","Звуки",tabSounds],["a","Авторы",tabAuthors]];
+function tabOld(d,B){
+  if(d.empty){B.append(el("div","empty",d.msg||"Нет данных"));return}
+  B.append(el("div","m sub","Общий топ из рекламного раздела TikTok: в основном реклама брендов."),chips(OLD.map(x=>[x[0],x[1]]),F.old,v=>{F.old=v}));
+  OLD.find(x=>x[0]===F.old)[2](d,B)}
+const TABS=[["p","Форматы",tabProducts],["n","Новое",tabNew],["m","Мемы",tabMemes],["o","Топ",tabOld]];
 function draw(){
-  const d=D,B=$("BODY"),S=$("SEG");B.textContent="";S.textContent="";S.hidden=!d||!!d.empty;
-  if(!d||d.empty){B.append(el("div","empty",(d&&d.msg)||"Нет данных"));return}
-  const c=d.counts;
-  $("CMP").textContent=[d.data_until?"Данные TikTok по "+d.data_until:"",plur(c.videos,"топ-ролик","топ-ролика","топ-роликов")+" США",plur(c.hashtags,"хештег","хештега","хештегов")+" из "+c.countries+" стран",
+  const d=D,B=$("BODY"),S=$("SEG");B.textContent="";S.textContent="";S.hidden=!d;
+  if(!d){B.append(el("div","empty","Нет данных"));return}
+  const c=d.counts,old=F.tab==="o";$("DAY").hidden=!old||!(d.days||[]).length;
+  if(!old){const n=d.lib.numbers?new Date(d.lib.numbers*1000):null,f2=x=>String(x).padStart(2,"0");
+    $("CMP").textContent="Популярное в TikTok под наши проекты"+(n?" · просмотры на "+f2(n.getDate())+"."+f2(n.getMonth()+1)+" "+f2(n.getHours())+":"+f2(n.getMinutes()):"")}
+  else if(c)$("CMP").textContent=[d.data_until?"Данные TikTok по "+d.data_until:"",plur(c.videos,"топ-ролик","топ-ролика","топ-роликов")+" США",plur(c.hashtags,"хештег","хештега","хештегов")+" из "+c.countries+" стран",
     d.first?"":"новых со вчера: "+plur(c.new_videos,"ролик","ролика","роликов")+", "+plur(c.new_hashtags,"хештег","хештега","хештегов")].filter(Boolean).join(" · ");
   for(const [k,t] of TABS){const b=el("button",F.tab===k?"on":"",t);b.type="button";b.setAttribute("aria-pressed",F.tab===k);b.onclick=()=>{F.tab=k;draw()};S.append(b)}
   (TABS.find(t=>t[0]===F.tab)||TABS[0])[2](d,B);
-  if((d.limits||[]).length){const x=el("details"),u=el("ul");x.append(el("summary",null,"Откуда данные и чего в них нет"));for(const t of d.limits)u.append(el("li",null,t));
+  if(old&&(d.limits||[]).length){const x=el("details"),u=el("ul");x.append(el("summary",null,"Откуда данные и чего в них нет"));for(const t of d.limits)u.append(el("li",null,t));
     u.append(el("li",null,"Разбор роликов пишет локальная модель — идеи «как повторить» черновые."));x.append(u);B.append(x)}
 }
 
@@ -202,16 +290,17 @@ function plShow(){
   $("PLT").textContent=(PL.i+1)+" из "+PL.list.length;$("PLP").disabled=PL.i<=0;$("PLN").disabled=PL.i>=PL.list.length-1;
   if(v.video){const m=el("video");m.controls=true;m.autoplay=true;m.playsInline=true;if(v.cover)m.poster=v.cover;m.src=v.video;$("PLV").append(m);m.play().catch(()=>{})}
   else if(v.cover){const im=el("img");im.alt="";im.src=v.cover;$("PLV").append(im)}
-  X.append(el("div","who",[cap(a.type),"@"+v.author,v.is_ad?"реклама / партнёрка":"без рекламы"].join(" · ")),el("h2",null,a.hook||v.title||"—"));
+  X.append(el("div","who",[cap(a.type),v.author?"@"+v.author:"",v.is_ad?"реклама / партнёрка":"без рекламы"].filter(Boolean).join(" · ")),el("h2",null,a.hook||v.title||"—"));
   const N=el("div","nums"),num=(x,t)=>{if(!x)return;const q=el("div");q.append(el("b",null,x),document.createTextNode(t));N.append(q)};
-  num(short(v.views_life||v.views),"просмотров");num(v.views_delta>0?"+"+short(v.views_delta):"","за день");num(v.likes?short(v.likes):"","лайков");num(v.shares?short(v.shares):"","репостов");
+  num(short(v.views_life||v.views),"просмотров");num(v.views_delta>0?"+"+short(v.views_delta):"","за день");num(v.likes?short(v.likes):"","лайков");num(v.shares?short(v.shares):"","репостов");num(v.saves?short(v.saves):"","сохранений");
   num((v.duration||a.duration)?Math.round(v.duration||a.duration)+" с":"","длина");num(a.repeat?a.repeat+" из 5":"","простота");X.append(N);
   if((a.fit||[]).length){const I=el("div","idea");I.append(el("h3",null,"Как повторить у нас"));for(const f of a.fit){const p=el("p");p.append(el("b",null,cap(f.project)));if(f.idea)p.append(document.createTextNode(". "+f.idea));I.append(p)}X.append(I)}
   const L=el("dl"),line=(k,t)=>{if(t)L.append(el("dt",null,k),el("dd",null,t))};
-  line("Как устроен",a.structure);line("Почему смотрят",a.why);line("Монтаж",cap(a.pace));line("Текст на экране",(a.onscreen||"").split("|").map(s=>s.trim()).filter(Boolean).join(" / "));
+  line("Как устроен",a.structure);line("Почему смотрят",a.why);line("Важно",a.note);line("Монтаж",cap(a.pace));line("Текст на экране",(a.onscreen||"").split("|").map(s=>s.trim()).filter(Boolean).join(" / "));
   const own=/^оригинальный звук автора/.test(a.music_fact||"");
   line("Звук",cap(own?(a.music||a.music_fact):(a.music_fact||"")+(a.music&&a.music!==a.music_fact?" · "+a.music:"")));X.append(L);
   if(tt(v.url))X.append(ext(el("a","go","Открыть в TikTok"),v.url));
+  else if(/^https:\/\/www\.youtube\.com\/shorts\/[\w-]{11}$/.test(v.url||""))X.append(ext(el("a","go","Открыть на YouTube"),v.url));
   $("PLB").scrollTop=0;X.scrollTop=0}
 function plGo(k){const j=PL.i+k;if(j<0||j>=PL.list.length)return;PL.i=j;plShow()}
 function plClose(fromPop){if($("PL").hidden)return;plStop();$("PL").hidden=true;document.body.style.overflow="";if(!fromPop&&history.state&&history.state.pl)history.back()}
@@ -221,12 +310,12 @@ addEventListener("keydown",e=>{if($("PL").hidden)return;if(e.key==="Escape")plCl
 
 function head(d){
   const s=$("DAY"),cur=s.value;s.textContent="";for(const x of d.days||[]){const o=el("option",null,ruDay(x)+"."+x.slice(0,4));o.value=x;s.append(o)}
-  s.value=(d.day&&(d.days||[]).includes(d.day))?d.day:cur;s.hidden=!(d.days||[]).length;
+  s.value=(d.day&&(d.days||[]).includes(d.day))?d.day:cur;s.hidden=F.tab!=="o"||!(d.days||[]).length;
   const R=$("RUN");R.textContent="";if(d.running){const r=el("div","run","Сбор идёт: "+d.running.stage.replace(/^тренды:\s*/,"")+(d.running.total?" · "+d.running.done+" из "+d.running.total:""));R.append(r)}
 }
 async function load(day){
   try{const r=login(await fetch("/api/trends"+(day?"?day="+encodeURIComponent(day):""),{cache:"no-store"}));const d=await r.json();
-    const sig=JSON.stringify([d.day,d.created,d.empty]);head(d);
+    const sig=JSON.stringify([d.day,d.created,d.empty,d.lib&&d.lib.numbers,d.lib&&d.lib.updated,d.lib&&(d.lib.formats||[]).length,d.lib&&(d.lib.nights||[]).map(n=>n.created)]);head(d);
     if(sig!==SIG&&$("PL").hidden){SIG=sig;D=d;draw()}}
   catch(e){if(e!==0&&!D){$("BODY").textContent="";$("BODY").append(el("div","empty","Нет связи с дашбордом"))}}
 }

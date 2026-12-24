@@ -401,7 +401,7 @@ def build_audio(spec: dict, segs, events, dur: float, dest: Path, cues) -> None:
     mus = []
     for c, (t_s, t_e, mf, off, gdb, fi, fo) in enumerate(cues):      # отрезки музыки по настроению кусков
         ln = t_e - t_s
-        ins += ["-ss", f"{off:.2f}", "-t", f"{ln + 0.3:.3f}", "-i", str(mf)]
+        ins += ["-stream_loop", "-1", "-ss", f"{off:.2f}", "-t", f"{ln + 0.3:.3f}", "-i", str(mf)]   # длинные (2581) — по кругу
         boost = ",volume='1+0.35*max(0,1-t/1.6)':eval=frame" if c == 0 else ""
         fc.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,loudnorm=I=-24:TP=-4,"
                   # юзер 15.12: «музыка громкая, речь перебивает — играйся с эквалайзером»: в музыке вырезана полоса голоса

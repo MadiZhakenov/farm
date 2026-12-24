@@ -976,7 +976,10 @@ def tg_check() -> None:
             continue
         r = tg_notify.send_project(EXAMPLES / p["dir"])
         if r["ok"]:
-            st[p["dir"]] = dict(links=links, t=time.time(), mid=r.get("message_id"), cap=tg_notify.caption(EXAMPLES / p["dir"]))
+            st = tg_notify.sent() or st                   # пока слали, запись мог сделать другой процесс — не затираем
+            st[p["dir"]] = {**st.get(p["dir"], {}), **dict(links=sorted(set(links) | set(st.get(p["dir"], {}).get("links", []))),
+                                                           mid=r.get("message_id"), cap=tg_notify.caption(EXAMPLES / p["dir"]))}
+            st[p["dir"]].setdefault("t", time.time())
             tg_notify.save_sent(st)
             TG_FAIL.pop(p["dir"], None)
         else:
@@ -1954,6 +1957,27 @@ class HA(H):
         self.inner_post()
 
 
+WORKER_LOCK = None
+
+
+def worker_lock() -> bool:
+    """Рабочий процесс — только один. 24.12: рабочий 3 с не отвечал под нагрузкой, передний поднял второй рядом, и оба слали
+    альбомы в Телеграм (Windows пускает двоих на один порт). Замок снимает сама Windows, когда процесс завершился."""
+    global WORKER_LOCK
+    if os.name != "nt":
+        return True
+    import msvcrt
+    f = open(OUT / "_work" / "_dash_worker.lock", "a+b")
+    f.seek(1024)                                           # за концом файла: читать файл замок не мешает
+    try:
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError:
+        f.close()
+        return False
+    WORKER_LOCK = f
+    return True
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1974,6 +1998,8 @@ def main() -> int:
     if not worker and "--single" not in sys.argv:          # 21.12: два процесса — передний отдаёт готовое, рабочий считает
         import dash_front
         return dash_front.run(sys.modules[__name__])
+    if worker and not worker_lock():
+        return 0                                          # рабочий уже есть
     threading.Thread(target=sampler, daemon=True).start()
     threading.Thread(target=status_loop, daemon=True).start()
     threading.Thread(target=delivered_loop, daemon=True).start()

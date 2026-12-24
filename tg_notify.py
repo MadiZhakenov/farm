@@ -223,9 +223,68 @@ def update_caption(mid: int, cap: str, old: str, label: str) -> dict:
     return {"ok": ok}
 
 
+DUP_WINDOW = 900                                           # тот же альбом за 15 мин второй раз не шлём
+
+
+class _SendLock:
+    """Один отправитель альбома сдачи за раз на все процессы (сервер дашборда, ClickUp «готово», цепочки):
+    24.12 2517 — сервер (новые папки в подписи) и ClickUp «готово» прислали один альбом дважды с разницей 13 с."""
+    P = STATE.with_name("tg_send.lock")
+
+    def __enter__(self):
+        import os
+        t0 = time.time()
+        while True:
+            try:
+                os.close(os.open(self.P, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                return self
+            except FileExistsError:
+                try:
+                    if time.time() - self.P.stat().st_mtime > 600:      # залип после убитого процесса
+                        self.P.unlink(missing_ok=True)
+                        continue
+                except OSError:
+                    pass
+                if time.time() - t0 > 900:
+                    raise TimeoutError("tg_send.lock занят 15 мин")
+                time.sleep(1)
+
+    def __exit__(self, *a):
+        self.P.unlink(missing_ok=True)
+
+
+def _links_of(ex: Path) -> set:
+    txt = (ex / "подпись.txt").read_text(encoding="utf-8") if (ex / "подпись.txt").exists() else ""
+    return {l.split(" ( ")[0].strip().lower() for l in txt.splitlines() if l.startswith(chr(92) * 2)}
+
+
+def recent_same(ex: Path) -> float | None:
+    """Этот же альбом (те же ролики) уже ушёл за последние 15 мин → сколько секунд назад, иначе None."""
+    rec = (sent() or {}).get(ex.name) or {}
+    if rec.get("mid") and rec.get("media") == media_sig(ex) and time.time() - rec.get("t", 0) < DUP_WINDOW:
+        return time.time() - rec["t"]
+    return None
+
+
 def send_project(ex: Path) -> dict:
-    """Одно сообщение на проект: альбом + подпись. → {ok, msg, message_id}"""
-    return send_album(media_of(ex), caption(ex), ex.name)
+    """Одно сообщение на проект: альбом + подпись. → {ok, msg, message_id}. Под общим замком: если те же ролики
+    уже отправлены за 15 мин (другим процессом) — не шлём ({ok, dup: True}); отправленное сразу пишем в журнал."""
+    with _SendLock():
+        ago = recent_same(ex)
+        if ago is not None:
+            log(f"{ex.name}: этот альбом уже отправлен {ago:.0f} с назад — второй раз не шлю")
+            rec = sent()[ex.name]
+            return {"ok": True, "dup": True, "message_id": rec["mid"], "msg": f"уже отправлен {ago:.0f} с назад"}
+        r = send_album(media_of(ex), caption(ex), ex.name)
+        if r.get("ok"):
+            st = sent()
+            if st is not None:
+                old = st.get(ex.name) or {}
+                st[ex.name] = {**old, "links": sorted(_links_of(ex) | set(old.get("links", []))), "t": time.time(),
+                               "mid": r.get("message_id"), "cap": caption(ex), "media": media_sig(ex), "prev_mid": old.get("mid"),
+                               "prev_cap": old.get("cap")}
+                save_sent(st)
+        return r
 
 
 def send_album(items: list[Path], cap: str, label: str) -> dict:
@@ -414,6 +473,21 @@ def media_sig(ex: Path) -> str:
     return h.hexdigest()
 
 
+def record(ex: Path, r: dict) -> None:
+    """Альбом отправлен вручную или цепочкой → записать, иначе ClickUp «готово» и сервер дашборда пришлют его ещё раз
+    (24.12: 2587/2588/2591 пришли юзеру по 3–4 раза)."""
+    txt = (ex / "подпись.txt").read_text(encoding="utf-8") if (ex / "подпись.txt").exists() else ""
+    links = {l.split(" ( ")[0].strip().lower() for l in txt.splitlines() if l.startswith(chr(92) * 2)}
+    st = sent()
+    if st is None:                                         # первый запуск — журнал заводит сервер
+        return
+    old = st.get(ex.name) or {}
+    st[ex.name] = {**{k: v for k, v in old.items() if k not in ("revise", "init")},
+                   "links": sorted(links | set(old.get("links", []))), "t": time.time(), "mid": r.get("message_id"),
+                   "cap": caption(ex), "media": media_sig(ex)}
+    save_sent(st)
+
+
 def example_of(pid: str) -> Path | None:
     """Папка примера проекта: output/_примеры/<ID …>."""
     ds = [d for d in EXAMPLES.iterdir() if d.is_dir() and d.name.split(" ")[0] == str(pid)] if EXAMPLES.is_dir() else []
@@ -445,19 +519,24 @@ def resend(pid: str, force: bool = False) -> dict:
     else:                                                  # отправлял сервер — отпечатка нет: ролики новее отправки?
         changed = any(f.stat().st_mtime > rec.get("t", 0) for f in media_of(ex))
     if not changed and not force:
+        ago = recent_same(ex)
+        if ago is not None:                                # те же новые ролики только что отправил другой процесс
+            st = sent() or {}
+            st[ex.name] = {k: v for k, v in st[ex.name].items() if k != "revise"}
+            save_sent(st)
+            return {"ok": True, "state": "recent", "msg": f"этот альбом уже отправлен {ago:.0f} с назад"}
         return {"ok": False, "state": "same", "msg": "ролики в папке примера те же, что уже отправлены"}
+    old = dict(rec)
     cap = caption(ex)
     r = send_project(ex)
-    if r["ok"]:
+    if r["ok"] and not r.get("dup"):
         st = sent() or {}
-        old = st.get(ex.name) or {}
-        st[ex.name] = {**{k: v for k, v in old.items() if k != "revise"}, "t": time.time(), "mid": r.get("message_id"),
-                       "cap": cap, "media": sig}
+        st[ex.name] = {k: v for k, v in st.get(ex.name, {}).items() if k != "revise"}
         save_sent(st)
-        if old.get("mid") and conf():                     # прежний альбом — пометить, чтобы его не переслали по ошибке
+        if old.get("mid") and old.get("mid") != r.get("message_id") and conf():   # прежний альбом — пометить старым
             call("editMessageCaption", data=dict(chat_id=conf()["chat_id"], message_id=old["mid"], parse_mode="HTML",
                                                  caption=("⚠️ Старая версия, до правок — новая ниже\n\n" + (old.get("cap") or cap))[:1024]))
-    return {**r, "state": "sent" if r["ok"] else "error"}
+    return {**r, "state": ("recent" if r.get("dup") else "sent") if r["ok"] else "error"}
 
 
 def link() -> dict:
@@ -487,6 +566,9 @@ if __name__ == "__main__":
     elif a:
         p = Path(a[0])
         p = p if p.is_dir() else EXAMPLES / a[0]
-        print(send_project(p)["msg"])
+        r = send_project(p)
+        if r["ok"]:
+            record(p, r)
+        print(r["msg"])
     else:
         print(__doc__)

@@ -246,8 +246,8 @@ def telegram_text(d: dict, site: str = "") -> str:
     return txt
 
 
-def send(d: dict, resend: bool = False) -> dict:
-    """Одно сообщение на день. Повторно — только с resend."""
+def send(d: dict, resend: bool = False, text: str = "") -> dict:
+    """Одно сообщение на день. Повторно — только с resend. text — готовая сводка (ночной поиск, trends/night.py)."""
     import tg_notify
     con = store.connect()
     row = con.execute("SELECT tg_mid FROM digests WHERE day=?", (d["day"],)).fetchone()
@@ -258,7 +258,9 @@ def send(d: dict, resend: bool = False) -> dict:
     if not c or not c.get("chat_id"):
         con.close()
         return dict(ok=False, msg="бот Телеграма не настроен или не привязан (output/_work/tg_bot.json)")
-    text = telegram_text(d, getattr(tg_notify, "SITE", ""))
+    text = text or telegram_text(d, getattr(tg_notify, "SITE", ""))
+    con.execute("INSERT OR IGNORE INTO digests VALUES(?,?,?,?,NULL)", (d["day"], time.time(), text, "{}"))   # сводка уходит раньше общего топа
+    con.commit()
     for pause in (10, 30, 0):                              # связь оборвалась (23.12: ConnectionReset) — ещё две попытки
         r = tg_notify.call("sendMessage", data=dict(chat_id=c["chat_id"], text=text, parse_mode="HTML",
                                                    disable_web_page_preview="true"))

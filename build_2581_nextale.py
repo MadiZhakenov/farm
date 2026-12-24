@@ -22,6 +22,7 @@ import json
 import math
 import os
 import random
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -79,12 +80,103 @@ def end_layers(lays: list, spec: dict, v: dict, hf, dur: float, total: float) ->
     lays.append(B.Layer(X.T([dom], fb, X.fit([dom], fb, 90)), 382, dur + 1.85, total + 1, fade=0.18))
 
 
+def piece_frames_nv12(ep: str, a_f: int, n: int) -> list[np.ndarray]:
+    """S.piece_frames, но кадры nv12 (3 МБ вместо 6, без перевода цвета на процессоре); RGB — на видеокарте (nv12_rgb)."""
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-threads", "6", "-ss", f"{a_f / FPS:.4f}", "-i", str(S.SRC / f"{S.EP[ep]}.mp4"),
+                          "-frames:v", str(n), "-vf", f"scale={W}:{H}", "-fps_mode", "passthrough", "-f", "rawvideo",
+                          "-pix_fmt", "nv12", "-"], stdout=subprocess.PIPE)
+    sz, out = W * H * 3 // 2, []
+    for _ in range(n):
+        buf = bytearray(sz)
+        got = p.stdout.readinto(buf)
+        while got and got < sz:
+            g2 = p.stdout.readinto(memoryview(buf)[got:])
+            if not g2:
+                break
+            got += g2
+        if got < sz:
+            break
+        out.append(np.frombuffer(buf, np.uint8).reshape(H * 3 // 2, W))
+    p.stdout.close()
+    p.wait()
+    # серии клиента — 24 к/с, растянутые до 30 повтором каждого 5-го кадра: на движении это «фриз» → повтор заменяем
+    # смесью соседних (один план; сразу после вспышки/склейки — только медленное движение, иначе NVENC выдаёт копию)
+    sm = np.stack([f_[:H:20, ::20].astype(np.float32) * (255 / 219) for f_ in out])
+    d = np.abs(np.diff(sm, axis=0)).mean((1, 2))
+    # двойной повтор посреди движения (3 почти одинаковых кадра подряд) → два средних — по прямой к следующему кадру
+    dbl = set()
+    for i in range(1, len(d) - 2):
+        if d[i] < 0.15 and d[i + 1] < 0.3 and d[i - 1] > 0.6 and 0.6 < d[i + 2] < 30 and not dbl & {i, i + 1}:
+            a0, a3 = out[i].astype(np.float32), out[i + 3].astype(np.float32)
+            for q in (1, 2):
+                out[i + q] = (a0 + (a3 - a0) * (q / 3) + 0.5).astype(np.uint8)
+            dbl |= {i + 1, i + 2}
+    dup = {i + 1 for i in range(len(d) - 1)
+           if d[i] < 0.35 and 0.25 < d[i + 1] < 30 and (i == 0 or d[i - 1] < 30 or d[i + 1] < 8)
+           and not dbl & {i, i + 1, i + 2}}
+    for m in sorted(dup):
+        out[m] = ((out[m - 1].astype(np.uint16) + out[m + 1]) // 2).astype(np.uint8)
+    dup |= dbl
+    # повтор сразу ПОСЛЕ склейки внутри куска → 4 своих кадра (без повтора) растягиваем на 5 мест вперёд
+    for i in range(1, len(d) - 4):
+        m = i + 1
+        if d[i] < 0.35 and d[i - 1] >= 30 and m not in dup and max(d[i + 1:i + 4]) < 30:
+            u = [out[q].astype(np.float32) for q in (i, i + 2, i + 3, i + 4)]
+            for s in range(1, 4):
+                x = s * 0.75
+                lo = int(x)
+                w = x - lo
+                out[i + s] = (u[lo] * (1 - w) + u[lo + 1] * w + 0.5).astype(np.uint8)
+            dup.add(m)
+    # повтор прямо перед склейкой/рывком внутри куска (смешать не с чем) → 4 своих кадра растягиваем на 5 мест
+    for i in range(4, len(d) - 1):
+        m = i + 1
+        if d[i] < 0.35 and d[i + 1] >= 30 and d[i - 1] > 0.6 and m not in dup:
+            u = [out[q].astype(np.float32) for q in range(m - 4, m)]
+            for s in range(1, 5):
+                x = s * 0.75
+                lo = min(int(x), 2)
+                w = x - lo
+                out[m - 4 + s] = (u[lo] * (1 - w) + u[lo + 1] * w + 0.5).astype(np.uint8)
+    return out
+
+
+def nv12_rgb(u8: np.ndarray) -> torch.Tensor:
+    """nv12 (H·3/2 × W) → RGB 3×H×W half [0,1] на видеокарте; BT.601 limited, как swscale в прежнем пути (сверено 24.12)."""
+    t = torch.from_numpy(u8).to(DEV)
+    y = (t[:H].float() - 16) / 219
+    uv = t[H:].view(H // 2, W // 2, 2).permute(2, 0, 1).float()[None]
+    uv = F.interpolate(uv, size=(H, W), mode="bilinear", align_corners=False)[0]
+    u, v = (uv[0] - 128) / 224, (uv[1] - 128) / 224
+    r = y + 1.402 * v
+    b = y + 1.772 * u
+    g = (y - 0.299 * r - 0.114 * b) / 0.587
+    return torch.stack([r, g, b]).clamp_(0, 1).half()
+
+
+def rgb_yuv420(fr: torch.Tensor) -> np.ndarray:
+    """RGB 3×H×W [0,1] → yuv420p (байты) на видеокарте; BT.601 limited, как swscale rgb24→yuv420p (сверено: Y ±0)."""
+    x = (fr.float().clamp(0, 1) * 255).round() / 255
+    y = 0.299 * x[0] + 0.587 * x[1] + 0.114 * x[2]
+    u = (x[2] - y) / 1.772
+    v = (x[0] - y) / 1.402
+    Y = (16 + 219 * y).round()
+    uv = F.avg_pool2d(torch.stack([u, v])[None], 2)[0]
+    U, V = (128 + 224 * uv).round().clamp_(0, 255)
+    return torch.cat([Y.flatten(), U.flatten(), V.flatten()]).byte().cpu().numpy()
+
+
 def render(key: str, v: dict, dest: Path):
     spec = dict(S.V[key])
+    if v.get("long"):
+        spec = long_spec(spec, v)
     spec["seed"] = spec["seed"] + 1000 * v["var"]
     if spec.get("c2"):
         spec["c2"] = v.get("slime") or spec["c2"]
     P = S.params(spec)
+    for i in spec.get("mid", ()):                             # кусок продолжает тот же план → зум без рывка
+        z1, c1 = P["zs"][i - 1][1], P["zs"][i - 1][3]
+        P["zs"][i] = (z1, z1, c1, c1)
     c2 = spec.get("c2")
     pcs = []
     for pc in spec["pieces"]:
@@ -107,7 +199,7 @@ def render(key: str, v: dict, dest: Path):
     n_main = t + n_fz
     dur = n_main / FPS
     total = dur + END_D
-    assert total <= 33.0, (key, total)
+    assert (59.5 <= total <= 91.0) if v.get("long") else total <= 33.0, (key, total)
     n_out = int(round(total * FPS))
     dest.parent.mkdir(parents=True, exist_ok=True)
     aud = dest.parent / f"_a_{dest.stem}.wav"
@@ -202,10 +294,10 @@ def render(key: str, v: dict, dest: Path):
     end_layers(lays, spec, v, hf, dur, total)
     slime = None
     if c2:
-        slime = subprocess.Popen(["ffmpeg", "-v", "error", "-hwaccel", "cuda", "-stream_loop", "-1", "-i", str(S.SLIME / f"{c2}.mp4"),
+        slime = subprocess.Popen(["ffmpeg", "-v", "error", "-threads", "4", "-stream_loop", "-1", "-i", str(S.SLIME / f"{c2}.mp4"),
                                   "-vf", f"fps={FPS},scale={W}:-2,crop={W}:{H - X.TOP}:0:(ih-{H - X.TOP})/2",
                                   "-frames:v", str(n_out), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
-    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{W}x{H}",
                             "-r", str(FPS), "-i", "-", "-map", "0:v",
                             "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "20", "-maxrate", "12M",
                             "-bufsize", "24M", "-pix_fmt", "yuv420p", "-an",
@@ -232,15 +324,20 @@ def render(key: str, v: dict, dest: Path):
                 rows.append((L.y, L.y + L.rgb.shape[1]))
         shown[0] = fr
         plan.append((j, rows, zz))
-        enc.stdin.write((fr * 255 + 0.5).clamp(0, 255).byte().permute(1, 2, 0).contiguous().cpu().numpy())
+        enc.stdin.write(rgb_yuv420(fr))
         k += 1
         if k % 150 == 0:
             X.progress(f"2581 сборка {dest.name}", k, n_out)
 
     last = None
+    from concurrent.futures import ThreadPoolExecutor
+    pre = ThreadPoolExecutor(1)                               # следующий кусок распаковывается, пока собирается этот (24.12)
+    fut = pre.submit(piece_frames_nv12, pcs[0][0], pcs[0][1], pcs[0][2] - pcs[0][1])
     for si, (ep, a_f, b_f, _) in enumerate(pcs):
         n = b_f - a_f
-        frs = S.piece_frames(ep, a_f, n)
+        frs = fut.result()
+        if si + 1 < len(pcs):
+            fut = pre.submit(piece_frames_nv12, pcs[si + 1][0], pcs[si + 1][1], pcs[si + 1][2] - pcs[si + 1][1])
         assert len(frs) == n, (ep, a_f, len(frs), n)
         tr_in = spec["tr"][si]
         tr_out = spec["tr"][si + 1] if si + 1 < len(pcs) else None
@@ -256,7 +353,7 @@ def render(key: str, v: dict, dest: Path):
                 for q in range(g):
                     emit(S.floor_dark(S.zoomed(last, (1.0, 0.0, 0.0), 1 + 0.025 * (q + 1)) * (0.92 - 0.06 * q)), -1, None)
         for m, u8 in enumerate(frs):
-            x = torch.from_numpy(u8).to(DEV).permute(2, 0, 1).half() / 255.0
+            x = nv12_rgb(u8)
             refs.append(F.interpolate(x[None].float().mean(1, keepdim=True), size=(192, 108), mode="area")[0, 0] * 255)
             fr = X.grade_t(x, P["grade"])
             pp = m / max(1, n - 1)
@@ -292,7 +389,7 @@ def render(key: str, v: dict, dest: Path):
             idx = list(range(n - 8, -1, -7))[:S.GAP["rewind"]]  # кадры перемотки этого куска (с тем же цветом/зумом)
             rw = []
             for q in idx:
-                x = torch.from_numpy(frs[q].copy()).to(DEV).permute(2, 0, 1).half() / 255.0
+                x = nv12_rgb(frs[q].copy())
                 pp = q / max(1, n - 1)
                 zz = (z0 + (z1 - z0) * pp, c0[0] + (c1[0] - c0[0]) * pp, c0[1] + (c1[1] - c0[1]) * pp)
                 rw.append(S.zoomed(X.grade_t(x, P["grade"]), zz))
@@ -302,6 +399,7 @@ def render(key: str, v: dict, dest: Path):
         for q in range(n_fz):
             last = S.zoomed(base, (1.0, 0.0, 0.0), 1 + 0.045 * (q + 1) / n_fz)
             emit(last, -1, None)
+    pre.shutdown()
     assert k == n_main, (k, n_main)
     end = E.Ending(SITE, shown[0].clone(), v, {})             # концовка: сайт nextale.com/watch в телефоне
     q = 0
@@ -324,11 +422,184 @@ def render(key: str, v: dict, dest: Path):
     vtmp.unlink(missing_ok=True)
     aud.unlink(missing_ok=True)
     ref = torch.stack(refs)
-    grey = X.grade_t(ref[:, None].expand(-1, 3, -1, -1) / 255.0, P["grade"]).mean(1) * 255
+    del refs
+    # кусками по 256 кадров: целиком [N,3,192,108] float у длинного ролика — всплеск ~2 ГБ видеопамяти (24.12)
+    grey = torch.cat([X.grade_t(ref[i:i + 256, None].expand(-1, 3, -1, -1) / 255.0, P["grade"]).mean(1) * 255
+                      for i in range(0, len(ref), 256)])
+    del ref
     rs = np.cumsum([0] + [b_f - a_f for _, a_f, b_f, _ in pcs])
     return dest, plan, grey, bool(c2), rs
 
 
+
+
+_DUR: dict = {}
+LONG_EVERY = 10          # клиент 24.12: «длительность у пары роликов нужно 1–1,5 минуты» → каждый 10-й ролик 60–90 с
+CONT_MAX = 6.5           # кусок продолжения ≤ 6,5 с (кадры куска целиком в памяти)
+
+
+def ep_dur(ep: str) -> float:
+    if ep not in _DUR:
+        _DUR[ep] = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                         str(S.SRC / f"{S.EP[ep]}.mp4")], capture_output=True, text=True).stdout)
+    return _DUR[ep]
+
+
+def short_main(spec: dict) -> float:
+    g = sum(S.GAP.get(tr[0], 0) for tr in spec["tr"] if tr) / FPS
+    return sum(p[2] - p[1] for p in spec["pieces"]) + g + (1.0 if spec.get("freeze") else 0.0)
+
+
+def cont_avail(spec: dict) -> list[tuple[str, float, float]]:
+    """Нетронутые отрезки той же серии после последнего куска: история идёт дальше, без повторов показанного."""
+    ep, a, b = spec["pieces"][-1][:3]
+    end = ep_dur(ep) - 1.5                                    # хвост эпизода (заставка/титры) не берём
+    used = sorted((p[1], p[2]) for p in spec["pieces"] if p[0] == ep)
+    segs, t = [], b
+    for u0, u1 in used:
+        if u1 <= t + 0.01:
+            continue
+        if u0 > t + 0.5:
+            segs.append((ep, t, min(u0, end)))
+        t = max(t, u1)
+    if end - t > 0.5:
+        segs.append((ep, t, end))
+    return [x for x in segs if x[2] - x[1] >= 1.0]
+
+
+def long_ok(key: str) -> bool:
+    sp = S.V[key]
+    return short_main(sp) + sum(x[2] - x[1] for x in cont_avail(sp)) + END_D >= 66
+
+
+def _sub_spans(ep: str) -> list[tuple[float, float]]:
+    return [(a, b) for a, b, _ in SF.final_lines(ep, S.SUBS[ep], S.clean)]
+
+
+def cont_pieces(spec: dict, want: float) -> list[tuple[str, int, int, bool]]:
+    """Продолжение длиной ≈ want с: отрезки → куски по склейкам исходника (≤ CONT_MAX); длинный план делится на равные
+    части (mid — та же картинка, зум без рывка). Конец — на склейке исходника, лучше между репликами."""
+    avail = cont_avail(spec)
+    want = min(want, sum(x[2] - x[1] for x in avail) - 0.2)
+    out, got = [], 0.0
+    for ep, a, b in avail:
+        if got >= want - 0.5:
+            break
+        a_f, b_f = round(a * FPS), round(b * FPS)
+        allc = S.src_cuts(ep)
+        if got + (b - a) >= want - 0.5:                      # последний отрезок: конец на склейке
+            tgt = a_f + round((want - got) * FPS)
+            lines = SF.final_lines(ep, S.SUBS[ep], S.clean)
+            free = lambda c: not any(x0 < c / FPS - 0.05 and x1 > c / FPS + 0.05 for x0, x1, _ in lines)  # noqa: E731
+
+            def said(c):                                      # последняя реплика до склейки закончила фразу
+                prev = [x for x in lines if x[1] <= c / FPS + 0.05 and x[1] > c / FPS - 3]
+                return not prev or bool(re.search(r"[.?!…][\"')]*$", prev[-1][2]))
+            win = [c for c in allc if a_f + 2 * FPS < c <= b_f and tgt - 4 * FPS <= c <= tgt + 3 * FPS]
+            cand = [c for c in win if free(c) and said(c)] or [c for c in win if free(c)] \
+                or [c for c in allc if a_f + 2 * FPS < c <= b_f and tgt - 3 * FPS <= c <= tgt + 2 * FPS]
+            b_f = min(cand, key=lambda c: abs(c - tgt)) if cand else min(b_f, tgt)
+        cl = [a_f]
+        for c in allc:                                        # склейки ближе 0,4 с к краю/соседу — не границы
+            if a_f < c < b_f and c - cl[-1] >= 12 and b_f - c >= 12:
+                cl.append(c)
+        cl.append(b_f)
+        cur = cl[0]
+        for i in range(1, len(cl)):
+            if cl[i] - cur <= CONT_MAX * FPS:
+                continue
+            if cl[i - 1] > cur:                               # куски до прошлой склейки
+                out.append((ep, cur, cl[i - 1], False))
+                cur = cl[i - 1]
+            if cl[i] - cur > CONT_MAX * FPS:                  # один длинный план → равные части
+                k = math.ceil((cl[i] - cur) / (CONT_MAX * FPS))
+                step = (cl[i] - cur) // k
+                for q in range(k - 1):
+                    out.append((ep, cur, cur + step, q > 0))
+                    cur += step
+                out.append((ep, cur, cl[i], True))
+                cur = cl[i]
+        if cl[-1] > cur:
+            out.append((ep, cur, cl[-1], False))
+        got += (b_f - a_f) / FPS
+    return out
+
+
+def long_spec(spec: dict, v: dict) -> dict:
+    sp = dict(spec)
+    want = v["long"] - END_D - short_main(spec)
+    cps = cont_pieces(spec, want)
+    n0 = len(spec["pieces"])
+    sp["pieces"] = list(spec["pieces"]) + [(ep, a_f / FPS, b_f / FPS, 0.0, "nosnap") for ep, a_f, b_f, _ in cps]
+    sp["tr"] = list(spec["tr"]) + [None] * len(cps)
+    sp["mid"] = [n0 + j for j, c in enumerate(cps) if c[3]]
+    return sp
+
+
+def check_fast(dest: Path, ref: torch.Tensor, plan, c2: bool, rs, chunk: int = 128) -> list[str]:
+    """То же, что S.check_out (каждый кадр ближе всего к своему кадру исходника ±3 того же куска, вне текста + bad_frames),
+    но пачками по chunk кадров на видеокарте: по одному кадру было ~90 мс/кадр (½ времени ролика, 24.12)."""
+    from core import gpu_ffmpeg as G
+    sw, sh, f = 108, 192, 10
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-threads", "6", "-i", str(dest), "-vf", f"scale={sw}:{sh}:flags=area",
+                          "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                         capture_output=True, check=True).stdout
+    out = torch.from_numpy(np.frombuffer(raw, np.uint8).reshape(-1, sh, sw).copy()).to(DEV).float()
+    errs = [] if len(out) == len(plan) else [f"кадров {len(out)} / план {len(plan)}"]
+    rs_ = np.asarray(rs)
+    items = []
+    for k, (j, rows, zz) in enumerate(plan[:len(out)]):
+        if j < 0:
+            continue
+        m = np.ones(sh, np.float32)
+        for a, b in rows:
+            m[max(0, a // f - 1):b // f + 1] = 0
+        if c2:
+            m[X.TOP // f - 1:] = 0
+        if m.sum() * sw < 400:
+            continue
+        si = int(np.searchsorted(rs_, j, side="right") - 1)
+        items.append((k, j, zz, m, max(int(rs_[si]), j - 3), min(int(rs_[si + 1]), j + 4)))
+    ys = (torch.arange(sh, device=DEV, dtype=torch.float32) + 0.5) / sh * 2 - 1
+    xs = (torch.arange(sw, device=DEV, dtype=torch.float32) + 0.5) / sw * 2 - 1
+    for c0 in range(0, len(items), chunk):
+        it = items[c0:c0 + chunk]
+        n = len(it)
+        z = torch.tensor([float(x[2][0]) for x in it], device=DEV, dtype=torch.float32)
+        cx = torch.tensor([float(x[2][1]) for x in it], device=DEV, dtype=torch.float32)
+        cy = torch.tensor([float(x[2][2]) for x in it], device=DEV, dtype=torch.float32)
+        gx = (xs[None] / z[:, None] + cx[:, None])[:, None, :].expand(n, sh, sw)
+        gy = (ys[None] / z[:, None] + cy[:, None])[:, :, None].expand(n, sh, sw)
+        g = torch.stack([gx, gy], -1)
+        m = torch.from_numpy(np.stack([x[3] for x in it]).astype(np.float32)).to(DEV)[:, :, None]
+        ms = m.sum((1, 2)) * sw
+        o = out[[x[0] for x in it]]
+        js = torch.tensor([x[1] for x in it], device=DEV)
+        lo = torch.tensor([x[4] for x in it], device=DEV)
+        hi = torch.tensor([x[5] for x in it], device=DEV)
+        D = []
+        for off in range(-3, 4):
+            idx = js + off
+            ok = (idx >= lo) & (idx < hi)
+            e = F.grid_sample(ref[idx.clamp(0, len(ref) - 1)].float()[:, None], g, mode="bilinear", padding_mode="border",
+                              align_corners=False)[:, 0]
+            if c2:
+                e = torch.cat([e[:, X.Y0 // f:(X.Y0 + X.TOP) // f], torch.zeros(n, sh - X.TOP // f, sw, device=DEV)], 1)
+            d = ((o - e).abs() * m).sum((1, 2)) / ms
+            D.append(torch.where(ok, d, torch.full_like(d, float("inf"))))
+        D = torch.stack(D, 1)
+        own, best = D[:, 3], D.min(1)
+        bad = (own > 14) | ((own > 3) & (own > 1.6 * best.values + 0.5))
+        for q in torch.nonzero(bad).flatten().tolist():
+            errs.append(f"кадр {it[q][0]}: свой {it[q][1]} {float(own[q]):.1f}, лучший {it[q][1] + int(best.indices[q]) - 3} "
+                        f"{float(best.values[q]):.1f}")
+    bf = G.bad_frames(dest)
+
+    def _src_rep(k: int) -> bool:                             # повтор есть в самом исходнике (24→30 к/с) — не наш брак
+        j = plan[k][0] if k < len(plan) else -1
+        return 0 < j < len(ref) and float((ref[j] - ref[j - 1]).abs().mean()) < 0.6
+    bf = [k for k in bf if not _src_rep(k)]
+    return errs + ([f"bad_frames {bf[:10]}"] if bf else [])
 
 
 def variants(n_per: int = 8) -> list[dict]:
@@ -345,7 +616,7 @@ def variants(n_per: int = 8) -> list[dict]:
                             sw=sw, py=H - ph - rng.randint(0, 24), clock=rng.choice(CLOCKS), text=rng.randint(0, 2),
                             slime=S.SLIMES[(i + var) % len(S.SLIMES)],
                             own=key.split("_")[0], chip_t=rng.randint(30, 36), pad=rng.randint(-40, 40),
-                            mode=os.environ.get("MODE_2581", "direct")))   # direct: сразу страница; find: Originals → сериал
+                            mode=os.environ.get("MODE_2581", "find") if SITE.own_series[key.split("_")[0]].get("orig") else "direct"))   # direct: сразу страница; find: Originals → сериал
         assert key.split("_")[0] in SITE.own_series, key
     return out
 
@@ -359,7 +630,7 @@ def run(items: list[dict], out_dir: Path, names: list[str]) -> int:
             continue
         with torch.no_grad():
             p, plan, ref, c2, rs = render(v["key"], v, dest)
-            errs = S.check_out(p, ref, plan, c2, rs)
+            errs = check_fast(p, ref, plan, c2, rs)
         torch.cuda.empty_cache()
         if errs:
             bad += 1
@@ -372,10 +643,30 @@ def batch_list() -> list[dict]:
     """500 TT (варианты 0–3) + 500 YT (4–7): сценарии по кругу, чтобы каждый был ~4 раза на площадку."""
     allv = variants()
     out = []
-    for plat, vars_ in (("TT", (0, 1, 2, 3)), ("YT", (4, 5, 6, 7))):
+    lk = long_keys()
+    for pi, (plat, vars_) in enumerate((("TT", (0, 1, 2, 3)), ("YT", (4, 5, 6, 7)))):
         pick = [v for var in vars_ for v in allv if v["var"] == var][:500]
         for n, v in enumerate(pick, 1):
+            if n % LONG_EVERY == 0:                           # длинный 60–90 с: сценарий, у которого серия идёт дальше
+                j = n // LONG_EVERY - 1 + pi * (len(lk) // 2)
+                key, var = lk[j % len(lk)], vars_[(j // len(lk)) % len(vars_)]
+                v = next(x for x in allv if x["key"] == key and x["var"] == var)
+                v = dict(v, long=round(random.Random(f"2581L{plat}{n}").uniform(62, 85), 1))
             out.append(dict(v, plat=plat, n=n))
+    return out
+
+
+def long_keys() -> list[str]:
+    """Сценарии с продолжением ≥ 66 с, по кругу по сериалам (чтобы длинные были про разные сериалы)."""
+    by: dict = {}
+    for k in KEYS:
+        if long_ok(k):
+            by.setdefault(k.split("_")[0], []).append(k)
+    out, i = [], 0
+    while any(by.values()):
+        for s in sorted(by):
+            if by[s]:
+                out.append(by[s].pop(0))
     return out
 
 
@@ -383,10 +674,12 @@ def out_path(v: dict) -> Path:
     return ROOT / "output" / f"2581_nextale_{v['plat']}_500" / f"2581_nextale_{v['plat']}_{v['n']:04d}.mp4"
 
 
-def batch(reverse: bool) -> int:
+def batch(reverse: bool, only: str = "") -> int:
     import time
     from core.farm_node import Claims, Progress
     rr = batch_list()
+    if only:
+        rr = [v for v in rr if bool(v.get("long")) == (only == "long")]
     if reverse:
         rr = rr[::-1]
     cl = Claims(WORK / "claims")
@@ -405,10 +698,12 @@ def batch(reverse: bool) -> int:
             try:
                 with torch.no_grad():
                     p_, plan, ref, c2, rs = render(vv["key"], vv, tmp)
-                    errs = S.check_out(p_, ref, plan, c2, rs)
+                    errs = check_fast(p_, ref, plan, c2, rs)
                 torch.cuda.empty_cache()
             except Exception as e:  # noqa: BLE001
                 errs = [f"ошибка {str(e)[-160:]}"]
+            for j in tmp.parent.glob(f"_a_{tmp.stem}*"):     # звук/фильтр/дорожки для замера — не в папку сдачи
+                j.unlink(missing_ok=True)
             if not errs:
                 tmp.replace(dest)
                 ok = True
@@ -440,13 +735,15 @@ def main() -> int:
     ap.add_argument("--keys", nargs="*")
     ap.add_argument("--batch", action="store_true")
     ap.add_argument("--reverse", action="store_true")
+    ap.add_argument("--only", choices=["short", "long"], default="")
+    ap.add_argument("--long", type=float, default=0)
     a = ap.parse_args()
     if a.batch:
-        return batch(a.reverse)
+        return batch(a.reverse, a.only)
     if a.test:
         allv = {(v["key"], v["var"]): v for v in variants()}
         keys = a.keys or ["eof_c02", "glut_c03", "wof_c02", "gob_2", "sm_c03"]
-        items = [allv[(k, 0)] for k in keys]
+        items = [dict(allv[(k, 0)], long=a.long) for k in keys]
         od = Path(os.environ.get("OUT_2581") or WORK / "test")
         return run(items, od, [f"2581_test_{i + 1}_{v['key']}.mp4" for i, v in enumerate(items)])
     return 0

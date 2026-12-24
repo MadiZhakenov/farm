@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import json
 import math
 import random
 import subprocess
@@ -24,6 +25,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import build_1701 as P  # noqa: E402
+from core import gpu_ffmpeg as G  # noqa: E402
 
 P.ID = 2594
 P.WORK = ROOT / "output" / "_work" / "2594"
@@ -214,6 +216,99 @@ def plan_z(self, rng, ht):
 
 
 P.Planner.plan = plan_z
+
+REUSE = 3                                                                      # кусок (время × окно) — не больше 3 роликов
+
+
+# склейки и статичные участки каждого исходника (24.12): output/_work/2594/src_scan.json
+SCAN = json.loads((P.WORK / "src_scan.json").read_text(encoding="utf-8")) if (P.WORK / "src_scan.json").exists() else {}
+EDGE = 0.5
+
+
+def free_2(self, src, t0, t1, crop):
+    """Как в 1701, но один и тот же кусок можно взять дважды: уникализация не заказана (правило 24.11), а при зуме ≤ 1,35
+    окна шире и «свободные» куски 1701 кончались на 285 роликах из 600 (24.12)."""
+    if any(t0 - 0.12 <= d <= t1 + 0.12 for d in self.dups(src)):
+        return False
+    sc = SCAN.get(src)
+    if sc:
+        # край куска ближе 0,5 с к склейке внутри исходника = вспышка чужого плана («25 кадр»); статичный участок = «завис»
+        if any(0 <= c - t0 < EDGE or 0 <= t1 - c < EDGE for c in sc["cuts"]):
+            return False
+        if any(t0 < b and a < t1 for a, b in sc["static"]):
+            return False
+    n = sum(1 for u0, u1, c in self.used.get(src, []) if t0 < u1 - 0.3 and u0 + 0.3 < t1 and P.iou(crop, c) > 0.55)
+    return n < REUSE
+
+
+P.Planner.free = free_2
+
+# ── покадровая сверка с исходником (правило: bad_frames + сверка каждого кадра) — в 1701 её не было ──
+_JOB: dict = {}
+_build, _check = P.build, P.check
+
+
+def build_rec(job, dest):
+    _JOB[str(dest)] = job
+    return _build(job, dest)
+
+
+def _gray(args: list, n: int) -> np.ndarray:
+    raw = subprocess.run(args, capture_output=True).stdout
+    return np.frombuffer(raw, np.uint8)[: len(raw) // 1024 * 1024].reshape(-1, 16, 64).astype(np.float32)[:n]
+
+
+def frame_check(job: dict, path: Path) -> list:
+    """Полоса геймплея без текста (низ верхней половины) → 64×16; каждый кадр готового = свой кадр исходника по плану
+    (та же распаковка и обрезка кусков, что в сборке). Сдвиг на ±1–3 кадра или чужой кадр — брак."""
+    ht = job["ht"]
+    y0, y1 = ht - 200, ht - 12
+    sf = f"crop=iw:{y1 - y0}:0:{y0},scale=64:16:flags=area,format=gray"
+    bounds, acc = [0], 0.0
+    for sg in job["segs"]:
+        acc += sg["dur"]
+        bounds.append(round(acc * P.FPS))
+    bounds[-1] = P.NF
+    ref = []
+    for i, sg in enumerate(job["segs"]):
+        nf = bounds[i + 1] - bounds[i]
+        ref.append(_gray(["ffmpeg", "-v", "error", *G.gpu_input(ROOT / sg["src"], crop=tuple(sg["crop"]), resize=(P.W, ht),
+                                                              ss=max(0.0, sg["t0"] - 1 / P.FPS)),
+                          "-vf", f"setpts=PTS-STARTPTS,fps={P.FPS}:round=near,trim=start_frame=1:end_frame={nf + 1},"
+                                 f"setpts=PTS-STARTPTS,{sf}", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], nf))
+    b = np.concatenate(ref)
+    a = _gray(["ffmpeg", "-v", "error", "-hwaccel", "cuda", "-i", str(path), "-vf", sf, "-fps_mode", "passthrough",
+               "-f", "rawvideo", "-"], P.NF)
+    n = min(len(a), len(b))
+    if n < P.NF - 2:
+        return [f"сверка: кадров {len(a)}/{len(b)} из {P.NF}"]
+    a, b = a[:n], b[:n]
+    D = np.full((n, 7), np.inf, np.float32)
+    for d in range(-3, 4):
+        lo, hi = max(0, -d), min(n, n - d)
+        D[lo:hi, d + 3] = np.abs(a[lo:hi] - b[lo + d:hi + d]).mean((1, 2))
+    j = D.argmin(1) - 3
+    # сдвиг — только когда кадр «со сдвигом» совпадает заметно лучше своего: в почти статичных местах полоса 64×16
+    # отличается лишь шумом сжатия (D ≈ 1–2), и лучший сдвиг выбирается случайно — ложный брак (24.12, tt12 Cars 7 с)
+    sh = int(((j != 0) & (D[:, 3] > 2 * D.min(1) + 0.6) & (D[:, 3] > 2.0)).sum())
+    worst = float(np.percentile(D[:, 3], 99))
+    out = []
+    if sh:
+        out.append(f"сдвигов кадров {sh}")
+    if worst > 12:
+        out.append(f"кадр не совпал с исходником (p99 {worst:.1f})")
+    return out
+
+
+def check_rec(path):
+    bad = list(_check(path))
+    job = _JOB.pop(str(path), None)
+    if job is not None and not bad:
+        bad += frame_check(job, path)
+    return bad
+
+
+P.build, P.check = build_rec, check_rec
 
 if __name__ == "__main__":
     raise SystemExit(P.main())

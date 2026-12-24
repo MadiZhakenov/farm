@@ -405,7 +405,10 @@ def one(j: dict) -> bool:
                     "-map", "[v]", "-map", "[a]", *G.NVENC, "-c:a", "aac", "-b:a", "192k", *G.CLEAN, str(fast)], check=True)
     fin.unlink(missing_ok=True)
     w2, h2, _fps, d2 = probe(fast)
-    if (w2, h2) != (1080, 1920) or abs(d2 - want / SPEED) > 0.25 or G.bad_frames(fast):
+    # после ускорения — только пустые/зелёные/чёрные кадры: повторы ×1.15 + fps=30 дать не может (входных кадров
+    # больше, чем выходных), а правило «повтор посреди движения» ловит анимации реклам с удержанием по 2 кадра
+    # (на ×1.0 ролик уже прошёл полную проверку выше) — 24.12: все ролики шли в брак из-за этого
+    if (w2, h2) != (1080, 1920) or abs(d2 - want / SPEED) > 0.25 or empty_frames(fast):
         log(f"{j['name']} {j['fmt']} БРАК после ускорения: {w2}x{h2} {d2:.2f} с (ждали {want / SPEED:.2f})")
         fast.unlink(missing_ok=True)
         return False
@@ -421,6 +424,16 @@ def one(j: dict) -> bool:
         fin.unlink(missing_ok=True)
     log(f"{j['name']} {j['fmt']} ok {time.time() - t0:.0f} с")
     return True
+
+
+def empty_frames(path: Path) -> list[int]:
+    """Пустые кадры видеокарты (весь зелёный) и чёрные — как в gpu_ffmpeg.bad_frames, без правила повторов."""
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf", "scale=54:96", "-f", "rawvideo",
+                          "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+    m = np.frombuffer(raw, np.uint8).reshape(-1, 96, 54, 3).astype(np.int16).mean(axis=(1, 2))
+    return [i for i, (r_, g_, b_) in enumerate(m) if (g_ > 50 and r_ < 12 and b_ < 12) or (r_ + g_ + b_) / 3 < 8][:5] \
+        if len(m) else [-1]
 
 
 def prog(stage: str) -> None:

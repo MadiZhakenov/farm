@@ -22,7 +22,8 @@ INTER = ROOT / "fonts" / "inter"
 W, H, FPS = 1080, 1920, 30
 CSS_W, CSS_H, DPR = 393, 852, 3
 STATUS, BAR = 54, 50                    # css: строка состояния iPhone, адресная строка Safari (сверху)
-END_N = 136 if __import__("os").environ.get("MODE_2581") == "find" else 120   # 4,5 с / 4 с
+END_N = 136 if __import__("os").environ.get("MODE_2581", "find") == "find" else 120   # 4,5 с / 4 с
+URL_BAR = "nextale.com/watch"          # клиент 24.12: «заменить ссылку в поисковой строке» → nextale.com/watch
 T_TAP, T_TAP2 = 88, 118                 # нажатия: постер, «Watch ep 1 free»
 
 
@@ -90,10 +91,19 @@ class Site:
         return sorted(ps, key=lambda l: l["x"]), s["y"]
 
     def scaled(self, sw: int, hero: int):
-        key = (sw, hero)
+        # find/direct (2581 с 24.12): главная, обложки, полки не нужны — кэш по размеру телефона и только страницы
+        # Originals/сериалов (раньше (sw, hero) × все страницы копились в видеопамяти до ~2 ГБ на процесс)
+        lite = __import__("os").environ.get("SITE_LITE", "1") == "1"
+        key = (sw, 0 if lite else hero)
         if key in self._cache:
             return self._cache[key]
         k = sw / (CSS_W * DPR)
+        sz = lambda im: im.resize((sw, max(1, round(im.height * k))), Image.LANCZOS)  # noqa: E731
+        if lite:
+            val = dict(home=None, hdr=None, nav=None, ser={}, serx={}, t10=None, k=k * DPR)
+            self._own_pages(val, sz)
+            self._cache[key] = val
+            return val
         home = self.home.copy()
         hcut = round((self.nav_y - 4) * DPR)                # первый экран со своим слайдом обложки (без нижнего меню)
         home.paste(self.heroes[hero % len(self.heroes)].crop((0, 0, CSS_W * DPR, hcut)), (0, 0))
@@ -118,6 +128,11 @@ class Site:
             t10 = _t(wide.resize((max(1, round(tw * k)), max(1, round(th * k))), Image.LANCZOS), self.dev)[:3]
         val = dict(home=_t(sz(home), self.dev)[:3], hdr=_t(sz(hdr), self.dev)[:3], nav=_t(sz(nav), self.dev)[:3], ser=ser,
                    serx=serx, t10=t10, k=k * DPR)
+        self._own_pages(val, sz)
+        self._cache[key] = val
+        return val
+
+    def _own_pages(self, val: dict, sz) -> None:
         if self.orig:                                          # страница «Nextale Originals» целиком + её шапка/меню
             ot = Image.open(CAP / "orig_top.png").convert("RGB")
             ob = self.orig["bars"]
@@ -132,8 +147,6 @@ class Site:
                                          round((ob["nav"]["y"] + ob["nav"]["height"]) * DPR)))), self.dev)[:3]
             if (CAP / "own_alpha_page.png").exists():                     # Alpha: страница целиком (до списка серий)
                 val["alpha_full"] = _t(sz(Image.open(CAP / "own_alpha_page.png").convert("RGB")), self.dev)[:3]
-        self._cache[key] = val
-        return val
 
 
 def _safari_ui(sw: int, sh: int, clock: str, load: float) -> Image.Image:
@@ -162,8 +175,8 @@ def _safari_ui(sw: int, sh: int, clock: str, load: float) -> Image.Image:
     d.rounded_rectangle((12 * s, py0, sw - 12 * s, py1), radius=12 * s, fill=(44, 42, 52, 255))
     fa = _font("Medium", 15 * s)
     d.text((round(34 * s), round((py0 + py1) / 2)), "aA", font=_font("SemiBold", 14 * s), fill=(255, 255, 255, 255), anchor="mm")
-    d.text((sw / 2, round((py0 + py1) / 2)), "nextale.com", font=_font("Medium", 16.5 * s), fill=(255, 255, 255, 255), anchor="mm")
-    lx, ly = sw / 2 - d.textlength("nextale.com", font=_font("Medium", 16.5 * s)) / 2 - 12 * s, (py0 + py1) / 2   # замок
+    d.text((sw / 2 + 6 * s, round((py0 + py1) / 2)), URL_BAR, font=_font("Medium", 16.5 * s), fill=(255, 255, 255, 255), anchor="mm")
+    lx, ly = sw / 2 + 6 * s - d.textlength(URL_BAR, font=_font("Medium", 16.5 * s)) / 2 - 12 * s, (py0 + py1) / 2   # замок
     d.rounded_rectangle((lx - 4.5 * s, ly - 1.5 * s, lx + 4.5 * s, ly + 6 * s), radius=1.4 * s, fill=(235, 235, 240, 255))
     d.arc((lx - 3.2 * s, ly - 7.5 * s, lx + 3.2 * s, ly + 1.5 * s), 180, 360, fill=(235, 235, 240, 255), width=max(1, round(1.5 * s)))
     rx, ry, rr = sw - 34 * s, (py0 + py1) / 2, 7 * s            # обновить

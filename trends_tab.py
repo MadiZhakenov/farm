@@ -1,5 +1,6 @@
 """Вкладка «📈 Тренды» дашборда: дайджест трекера трендов TikTok за день (собирает make_trends.py, см. trends/README.md).
 
+С 24.12 первой идёт библиотека форматов под наши продукты (trends/lib.py: products.json, library.json, clips.json).
 Только чтение готового: output/_work/trends/<день>/digest.json. Ролики и обложки для просмотра на вкладке —
 downloads/trends/<день>/<номер>.mp4|jpg (чужие файлы: отдаём как медиа, по строгому шаблону имени).
 """
@@ -11,12 +12,15 @@ import threading
 import time
 from pathlib import Path
 
+from trends import lib as formats_lib
+from trends import night as formats_night
+
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "output" / "_work" / "trends"
 DL = ROOT / "downloads" / "trends"
 PROG = ROOT / "output" / "_work" / "_qa_progress"
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}$")
-_NAME = re.compile(r"\d{5,25}\.(mp4|jpg)$")
+_NAME = re.compile(r"(\d{5,25}|[\w-]{11})\.(mp4|jpg)$")            # номер ролика TikTok или YouTube
 _lock = threading.Lock()
 _cache: dict[str, tuple[float, dict, float]] = {}
 
@@ -50,11 +54,19 @@ def _running() -> dict | None:
     return None
 
 
+def _lib(sign=None) -> dict:
+    """Форматы под наши продукты; сломанный library.json не должен уронить вкладку."""
+    try:
+        return dict(formats_lib.view(sign, media_file), nights=formats_night.recent(sign, media_file))
+    except Exception as e:                                                  # noqa: BLE001
+        return dict(products=[], formats=[], error=f"{type(e).__name__}: {e}"[:200])
+
+
 def data(day: str = "", sign=None) -> dict:
     ds = days()
     day = day if day in ds else (ds[0] if ds else "")
     if not day:
-        return dict(days=[], empty=True, running=_running(),
+        return dict(days=[], empty=True, running=_running(), lib=_lib(sign),
                     msg="Трендов ещё нет. Запуск: .venv\\Scripts\\python.exe make_trends.py")
     f = WORK / day / "digest.json"
     mt = f.stat().st_mtime
@@ -64,7 +76,7 @@ def data(day: str = "", sign=None) -> dict:
             try:
                 d = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
-                return dict(days=ds, empty=True, msg="дайджест не читается — пересобери: make_trends.py --skip-collect")
+                return dict(days=ds, empty=True, lib=_lib(sign), msg="дайджест не читается — пересобери: make_trends.py --skip-collect")
             for v in d.get("videos") or []:
                 md = v.get("media_day")
                 if not md or not _DAY.match(str(md)):
@@ -75,4 +87,4 @@ def data(day: str = "", sign=None) -> dict:
                         v[key] = sign("trv", md, name) if sign else f"/trv/{md}/{name}"
             _cache.clear()
             _cache[day] = hit = (mt, d, time.time())
-    return dict(hit[1], days=ds, running=_running())
+    return dict(hit[1], days=ds, running=_running(), lib=_lib(sign))

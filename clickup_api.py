@@ -414,14 +414,17 @@ def tg_done(x: str, force: bool = False) -> None:
     pid = re.sub(r"\D", "", cid)
     jp = ROOT / "output" / "_work" / "tg_done_sent.json"
     done = json.loads(jp.read_text(encoding="utf-8")) if jp.exists() else {}
-    if cid in done and not force:
+    known = any(k.split(" ")[0] == pid for k in (TG.sent() or {}))
+    if cid in done and not known and not force:             # альбом в журнале → ниже: после правок уйдёт новый (24.12)
         print(f"Телеграм: по {cid} уже отправлено {done[cid]}")
         return
-    if any(k.split(" ")[0] == pid for k in (TG.sent() or {})) and not force:
+    if known and not force:
         revise = any(k.split(" ")[0] == pid and v.get("revise") for k, v in TG.sent().items())
         r = TG.resend(pid)                                  # правки по сданному → новый альбом сдачи (юзер 23.12)
         if r["state"] == "sent":
             print(f"Телеграм: по {cid} отправлен НОВЫЙ альбом сдачи с правками, прежний помечен старым")
+        elif r["state"] == "recent":
+            print(f"Телеграм: по {cid} НОВЫЙ альбом сдачи уже отправлен ({r['msg']}) — второй раз не шлю")
         elif r["state"] == "same":
             print(f"⚠ Телеграм: по {cid} были правки, но ролики в папке примера СТАРЫЕ — обнови output/_примеры/{pid} … и "
                   f"повтори: python tg_notify.py --resend {pid}" if revise else
@@ -432,6 +435,17 @@ def tg_done(x: str, force: bool = False) -> None:
     c = TG.conf() or {}
     if not c.get("chat_id"):
         print("Телеграм: бот не настроен — не отправлено")
+        return
+    ex = TG.example_of(pid)
+    if ex and (ex / "подпись.txt").exists() and TG.media_of(ex):   # есть папка сдачи → её альбом с путями из подпись.txt,
+        r = TG.send_project(ex)                                    # а не «готово (Link пустой)» (юзер 24.12, 2589)
+        if r.get("ok"):
+            done[cid] = time.strftime("%d.%m %H:%M")
+            jp.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
+            TG.log(f"ClickUp {cid}: готово — альбом сдачи {ex.name}")
+            print(f"Телеграм: по {cid} отправлен альбом сдачи (пример + подпись.txt)" + (" — уже был" if r.get("dup") else ""))
+        else:
+            print(f"Телеграм: альбом сдачи по {cid} не отправлен — {r.get('msg')}")
         return
     lines = [l.strip() for l in (field(t) or "").splitlines() if l.strip()]
     body = "\n".join(f"<code>{html.escape(l.split(' ( ')[0])}</code>" + (f" ( {html.escape(l.split(' ( ', 1)[1])}"
@@ -450,6 +464,9 @@ def tg_done(x: str, force: bool = False) -> None:
         done[cid] = time.strftime("%d.%m %H:%M")
         jp.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
         TG.log(f"ClickUp {cid}: готово — отправлено, медиа {len(media)}")
+        ex = TG.example_of(pid)
+        if media and ex:                                    # иначе сервер дашборда пришлёт тот же альбом ещё раз (24.12)
+            TG.record(ex, r)
         print(f"Телеграм: по {cid} отправлено, медиа {len(media)}")
     else:
         print(f"Телеграм: не отправлено — {err}")
