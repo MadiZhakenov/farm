@@ -369,7 +369,7 @@ def zoomed(fr: torch.Tensor, zz, extra: float = 1.0, blur: bool = False) -> torc
                          padding_mode="border", align_corners=False)[0]
 
 
-def build_audio(spec: dict, segs, events, dur: float, dest: Path, cues) -> None:
+def build_audio(spec: dict, segs, events, dur: float, dest: Path, cues, runner=None) -> None:
     """segs: (серия, a_f, b_f, хвост, t_вых) голоса; events: (t, sfx-файл, громкость) + перемотка (t, 'rewind', (серия, a, b))."""
     ins, fc, vox = [], [], []
     for i, (ep, a_f, b_f, tail, t0) in enumerate(segs):
@@ -417,7 +417,7 @@ def build_audio(spec: dict, segs, events, dur: float, dest: Path, cues) -> None:
               f"atrim=0:{total:.3f},loudnorm=I=-14:TP=-1.5:LRA=9[out]")
     fcf = dest.with_suffix(".txt")
     fcf.write_text("".join(fc), encoding="utf-8")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex_script", str(fcf), "-map", "[out]",
+    (runner or subprocess.run)(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex_script", str(fcf), "-map", "[out]",
                     "-ar", "48000", str(dest), "-map", "[vod]", "-ar", "48000", str(dest.with_name(dest.stem + "_vo.wav")),
                     "-map", "[mud]", "-ar", "48000", str(dest.with_name(dest.stem + "_mu.wav"))], check=True)
 

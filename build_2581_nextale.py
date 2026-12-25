@@ -35,6 +35,12 @@ from PIL import ImageFont
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("S2365_SET", "30")
+if torch.cuda.is_available():                              # ожидание видеокарты без холостого цикла процессора (24.12)
+    import ctypes
+    try:
+        ctypes.WinDLL(str(Path(torch.__file__).parent / "lib" / "cudart64_12.dll")).cudaSetDeviceFlags(4)
+    except OSError:
+        pass
 import build_2365_series as S  # noqa: E402
 import end_2581 as E  # noqa: E402
 import subs_2581 as SF  # noqa: E402
@@ -80,14 +86,49 @@ def end_layers(lays: list, spec: dict, v: dict, hf, dur: float, total: float) ->
     lays.append(B.Layer(X.T([dom], fb, X.fit([dom], fb, 90)), 382, dur + 1.85, total + 1, fade=0.18))
 
 
+_POOL: list[bytearray] = []                                  # буферы кадров nv12 повторно: без новых 3 МБ на кадр
+_LENT: dict[int, list] = {}                                  # (Windows обнуляет каждую новую страницу — ~30 % ядра, 24.12)
+
+
+def _give_back(frs) -> None:
+    for buf in _LENT.pop(id(frs), ()):
+        if len(_POOL) < 480:
+            _POOL.append(buf)
+
+
+def _read_full(pipe, arr: np.ndarray) -> None:
+    mv, got = memoryview(arr).cast("B"), 0
+    while got < len(mv):
+        g = pipe.readinto(mv[got:])
+        if not g:
+            raise EOFError("слизь закончилась раньше ролика")
+        got += g
+
+
+def _rgb_mean_grid(f_: np.ndarray, is709: bool = False) -> np.ndarray:
+    """среднее RGB по сетке [::20, ::20] из nv12 — та же мера, что у S.piece_frames на rgb24 (повторы кадров)."""
+    y = (f_[:H:20, ::20].astype(np.float32) - 16) * (255 / 219)
+    u = (f_[H::10, 0::20][:y.shape[0]].astype(np.float32) - 128) * (255 / 224)
+    v = (f_[H::10, 1::20][:y.shape[0]].astype(np.float32) - 128) * (255 / 224)
+    kr, kb = (0.2126, 0.0722) if is709 else (0.299, 0.114)
+    r = y + 2 * (1 - kr) * v
+    b = y + 2 * (1 - kb) * u
+    g = (y - kr * r - kb * b) / (1 - kr - kb)
+    return np.round((np.clip(r - 2.29, 0, 255) + np.clip(g - 1.71, 0, 255) + np.clip(b - 2.0, 0, 255)) / 3)
+
+
 def piece_frames_nv12(ep: str, a_f: int, n: int) -> list[np.ndarray]:
     """S.piece_frames, но кадры nv12 (3 МБ вместо 6, без перевода цвета на процессоре); RGB — на видеокарте (nv12_rgb)."""
-    p = subprocess.Popen(["ffmpeg", "-v", "error", "-threads", "6", "-ss", f"{a_f / FPS:.4f}", "-i", str(S.SRC / f"{S.EP[ep]}.mp4"),
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-hwaccel", "cuda", "-ss", f"{a_f / FPS:.4f}", "-i", str(S.SRC / f"{S.EP[ep]}.mp4"),
                           "-frames:v", str(n), "-vf", f"scale={W}:{H}", "-fps_mode", "passthrough", "-f", "rawvideo",
                           "-pix_fmt", "nv12", "-"], stdout=subprocess.PIPE)
-    sz, out = W * H * 3 // 2, []
+    sz, out, lent = W * H * 3 // 2, [], []
     for _ in range(n):
-        buf = bytearray(sz)
+        try:
+            buf = _POOL.pop()
+        except IndexError:
+            buf = bytearray(sz)
+        lent.append(buf)
         got = p.stdout.readinto(buf)
         while got and got < sz:
             g2 = p.stdout.readinto(memoryview(buf)[got:])
@@ -99,9 +140,11 @@ def piece_frames_nv12(ep: str, a_f: int, n: int) -> list[np.ndarray]:
         out.append(np.frombuffer(buf, np.uint8).reshape(H * 3 // 2, W))
     p.stdout.close()
     p.wait()
+    _LENT[id(out)] = lent
     # серии клиента — 24 к/с, растянутые до 30 повтором каждого 5-го кадра: на движении это «фриз» → повтор заменяем
     # смесью соседних (один план; сразу после вспышки/склейки — только медленное движение, иначе NVENC выдаёт копию)
-    sm = np.stack([f_[:H:20, ::20].astype(np.float32) * (255 / 219) for f_ in out])
+    is709 = m709(ep)
+    sm = np.stack([_rgb_mean_grid(f_, is709) for f_ in out])
     d = np.abs(np.diff(sm, axis=0)).mean((1, 2))
     # двойной повтор посреди движения (3 почти одинаковых кадра подряд) → два средних — по прямой к следующему кадру
     dbl = set()
@@ -141,17 +184,32 @@ def piece_frames_nv12(ep: str, a_f: int, n: int) -> list[np.ndarray]:
     return out
 
 
-def nv12_rgb(u8: np.ndarray) -> torch.Tensor:
-    """nv12 (H·3/2 × W) → RGB 3×H×W half [0,1] на видеокарте; BT.601 limited, как swscale в прежнем пути (сверено 24.12)."""
+_M709: dict[str, bool] = {}
+_SWS_OFF = torch.tensor([2.29, 1.71, 2.00], device=DEV).view(3, 1, 1) / 255
+
+
+def m709(ep: str) -> bool:
+    """исходник помечен BT.709 → swscale (прежний путь rgb24) переводил по 709, иначе по 601 (сверено 24.12)."""
+    if ep not in _M709:
+        cs = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space",
+                             "-of", "csv=p=0", str(S.SRC / f"{S.EP[ep]}.mp4")], capture_output=True, text=True).stdout
+        _M709[ep] = cs.strip().startswith("bt709")
+    return _M709[ep]
+
+
+def nv12_rgb(u8: np.ndarray, is709: bool = False) -> torch.Tensor:
+    """nv12 (H·3/2 × W) → RGB 3×H×W half [0,1] на видеокарте; limited, матрица как у swscale в прежнем пути."""
+    kr, kb = (0.2126, 0.0722) if is709 else (0.299, 0.114)
     t = torch.from_numpy(u8).to(DEV)
     y = (t[:H].float() - 16) / 219
     uv = t[H:].view(H // 2, W // 2, 2).permute(2, 0, 1).float()[None]
     uv = F.interpolate(uv, size=(H, W), mode="bilinear", align_corners=False)[0]
     u, v = (uv[0] - 128) / 224, (uv[1] - 128) / 224
-    r = y + 1.402 * v
-    b = y + 1.772 * u
-    g = (y - 0.299 * r - 0.114 * b) / 0.587
-    return torch.stack([r, g, b]).clamp_(0, 1).half()
+    r = y + 2 * (1 - kr) * v
+    b = y + 2 * (1 - kb) * u
+    g = (y - kr * r - kb * b) / (1 - kr - kb)
+    # swscale (прежний путь) на 2 уровня темнее по всем яркостям: после этой поправки расхождение ~0,5 уровня (24.12)
+    return (torch.stack([r, g, b]) - _SWS_OFF).clamp_(0, 1).half()
 
 
 def rgb_yuv420(fr: torch.Tensor) -> np.ndarray:
@@ -163,7 +221,146 @@ def rgb_yuv420(fr: torch.Tensor) -> np.ndarray:
     Y = (16 + 219 * y).round()
     uv = F.avg_pool2d(torch.stack([u, v])[None], 2)[0]
     U, V = (128 + 224 * uv).round().clamp_(0, 255)
-    return torch.cat([Y.flatten(), U.flatten(), V.flatten()]).byte().cpu().numpy()
+    return torch.cat([Y.flatten(), U.flatten(), V.flatten()]).byte()
+
+
+class _NV12:
+    """кадр nv12 в видеопамяти для NVENC: плоскости Y и UV по адресу тензора, без копии (как wrap_fast)."""
+
+    class _CAI:
+        def __init__(self, shape, strides, ptr):
+            self.__cuda_array_interface__ = {"shape": shape, "strides": strides, "data": (int(ptr), False),
+                                             "typestr": "|u1", "version": 3}
+
+    def __init__(self, t: torch.Tensor):
+        p = t.data_ptr()
+        self.t = t
+        self.pl = [self._CAI((H, W, 1), (W, 1, 1), p), self._CAI((H // 2, W // 2, 2), (W, 2, 1), p + W * H)]
+
+    def cuda(self):
+        return self.pl
+
+
+def _wbs(f, bs) -> int:
+    if not bs:
+        return 0
+    if isinstance(bs, (list, tuple)):
+        for p in bs:
+            f.write(bytes(p["data"]) if isinstance(p, dict) else bytearray(p))
+        return len(bs)
+    f.write(bytearray(bs))
+    return 1
+
+
+def rgb_nv12(fr: torch.Tensor, out: torch.Tensor) -> None:
+    """RGB 3×H×W [0,1] → nv12 (H·3/2 × W) в out на видеокарте; те же числа, что rgb_yuv420 (BT.601 limited)."""
+    x = (fr.float().clamp(0, 1) * 255).round() / 255
+    y = 0.299 * x[0] + 0.587 * x[1] + 0.114 * x[2]
+    uv = F.avg_pool2d(torch.stack([(x[2] - y) / 1.772, (x[0] - y) / 1.402])[None], 2)[0]
+    out[:H] = (16 + 219 * y).round()
+    out[H:] = (128 + 224 * uv).round().clamp_(0, 255).permute(1, 2, 0).reshape(H // 2, W)
+
+
+class NvEnc:
+    """NVENC (PyNvVideoCodec) прямо из видеопамяти → .h264 (Annex B): без трубы 3 МБ/кадр и ffmpeg (24.12).
+    Кодировщик читает буфер асинхронно и отдаёт пакет на ~3 кадра позже → кольцо из K буферов; буфер переписываем,
+    только когда пакет его прошлого кадра уже вышел (иначе — ошибка, ролик пересоберётся; урок wrap_fast 16:30)."""
+    K = 8
+
+    def __init__(self, out: Path):
+        import PyNvVideoCodec as nvc
+        self.f = open(out, "wb")
+        self.es = torch.cuda.Stream()
+        kw = dict(codec="h264", preset="P5", tuning_info="high_quality", rc="vbr", fps=FPS, gop=250, bf=0,
+                  cudastream=self.es.cuda_stream, cq=20, maxbitrate=12_000_000, vbvbufsize=24_000_000)
+        self.enc = nvc.CreateEncoder(W, H, "NV12", False, **kw)
+        self.bufs = [torch.empty((H * 3 // 2, W), dtype=torch.uint8, device=DEV) for _ in range(self.K)]
+        self.nv = [_NV12(x) for x in self.bufs]
+        self.evs: list = [None] * self.K
+        self.n_in = self.n_out = 0
+
+    def put(self, fr: torch.Tensor) -> None:
+        i, s = self.n_in, self.n_in % self.K
+        if i >= self.K and self.n_out < i - self.K + 1:
+            raise RuntimeError(f"NVENC отстаёт: кадр {i}, пакетов {self.n_out}")
+        if self.evs[s] is not None:
+            torch.cuda.current_stream().wait_event(self.evs[s])
+        rgb_nv12(fr, self.bufs[s])
+        torch.cuda.current_stream().synchronize()
+        self.n_out += _wbs(self.f, self.enc.Encode(self.nv[s]))
+        ev = torch.cuda.Event()
+        ev.record(self.es)
+        self.evs[s] = ev
+        self.n_in += 1
+
+    def close(self) -> None:
+        self.n_out += _wbs(self.f, self.enc.EndEncode())
+        self.f.close()
+        self.es.synchronize()
+        if self.n_out != self.n_in:
+            raise RuntimeError(f"NVENC: кадров {self.n_in}, пакетов {self.n_out}")
+
+
+AUDQ = WORK / "audq"
+
+
+def _laptop_alive() -> bool:
+    if os.environ.get("AUD_OFFLOAD", "1") != "1":
+        return False
+    now = __import__("time").time()
+    for f in AUDQ.glob("worker_*.alive"):                   # по времени файла: часы ноутбука отстают (~1 мин)
+        try:
+            if now - f.stat().st_mtime < 20:
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def aud_run(args: list[str], check: bool = True):
+    """звук ролика (S.build_audio): дорожки _vo/_mu в 2581 не нужны — убраны; ноутбук на связи → задание ему
+    (aud_2581_worker.py), не взял за 20 с / ошибка / не успел за 240 с → собираем сами (24.12)."""
+    import time
+    args = list(args)
+    fcf = Path(args[args.index("-filter_complex_script") + 1])
+    fcf.write_text(fcf.read_text(encoding="utf-8").replace("[vo]asplit=2[vo][vod];[mu]asplit=2[mu][mud];", ""),
+                   encoding="utf-8")
+    oi = args.index("[out]")
+    dest = Path(args[oi + 3])
+    args = args[:oi - 1] + ["-map", "[out]", "-ar", "48000", str(dest)]
+    if not _laptop_alive():
+        return subprocess.run(args, check=check)
+    AUDQ.mkdir(parents=True, exist_ok=True)
+    stem = dest.stem
+    job, take, ok, err = (AUDQ / f"{stem}{s}" for s in (".job", ".take", ".ok", ".err"))
+    lap = dest.with_name(dest.stem + "_lap.wav")
+    for f in (take, ok, err, lap):
+        f.unlink(missing_ok=True)
+    tj = AUDQ / f"{stem}.tmp"
+    tj.write_text(json.dumps(dict(args=args[:-1] + [str(lap)]), ensure_ascii=False), encoding="utf-8")
+    tj.replace(job)
+    t0, got = time.time(), False
+    try:
+        while True:
+            if ok.exists() and lap.exists():
+                lap.replace(dest)
+                got = True
+                break
+            if err.exists() or time.time() - t0 > 240:
+                break
+            if time.time() - t0 > 20 and not take.exists():
+                try:
+                    os.close(os.open(take, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                    break                                     # ноутбук не взял — сами
+                except OSError:
+                    pass
+            time.sleep(0.5)
+    finally:
+        job.unlink(missing_ok=True)
+    if not got:
+        subprocess.run(args, check=check)
+    for f in (take, ok, err, lap):
+        f.unlink(missing_ok=True)
 
 
 def render(key: str, v: dict, dest: Path):
@@ -243,7 +440,7 @@ def render(key: str, v: dict, dest: Path):
     def _aud():
         try:
             S.build_audio(spec, [(ep, a_f, b_f, tail, starts[i] / FPS) for i, (ep, a_f, b_f, tail) in enumerate(pcs)],
-                        events, dur, aud, cues)
+                        events, dur, aud, cues, runner=aud_run)
         except Exception as e:  # noqa: BLE001
             aud_err.append(e)
     th_aud = threading.Thread(target=_aud, daemon=True)
@@ -294,18 +491,26 @@ def render(key: str, v: dict, dest: Path):
     end_layers(lays, spec, v, hf, dur, total)
     slime = None
     if c2:
-        slime = subprocess.Popen(["ffmpeg", "-v", "error", "-threads", "4", "-stream_loop", "-1", "-i", str(S.SLIME / f"{c2}.mp4"),
+        slime = subprocess.Popen(["ffmpeg", "-v", "error", "-hwaccel", "cuda", "-stream_loop", "-1", "-i", str(S.SLIME / f"{c2}.mp4"),
                                   "-vf", f"fps={FPS},scale={W}:-2,crop={W}:{H - X.TOP}:0:(ih-{H - X.TOP})/2",
                                   "-frames:v", str(n_out), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
-    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{W}x{H}",
-                            "-r", str(FPS), "-i", "-", "-map", "0:v",
-                            "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "20", "-maxrate", "12M",
-                            "-bufsize", "24M", "-pix_fmt", "yuv420p", "-an",
-                            "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact",
-                            "-metadata:s:v:0", "encoder=", "-metadata:s:v:0", "handler_name=",
-                            "-t", f"{n_out / FPS:.4f}", str(vtmp)],
-                           stdin=subprocess.PIPE)
+    use_nvc = os.environ.get("ENC_2581", "nvc") == "nvc"
+    if use_nvc:                                               # NVENC прямо из видеопамяти, без трубы (24.12)
+        vtmp = vtmp.with_suffix(".h264")
+        enc = NvEnc(vtmp)
+    else:
+        enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{W}x{H}",
+                                "-r", str(FPS), "-i", "-", "-map", "0:v",
+                                "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "20", "-maxrate", "12M",
+                                "-bufsize", "24M", "-pix_fmt", "yuv420p", "-an",
+                                "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact",
+                                "-metadata:s:v:0", "encoder=", "-metadata:s:v:0", "handler_name=",
+                                "-t", f"{n_out / FPS:.4f}", str(vtmp)],
+                               stdin=subprocess.PIPE)
     refs, plan, k = [], [], 0
+    ybuf = torch.empty(W * H * 3 // 2, dtype=torch.uint8).pin_memory()   # один закреплённый буфер на ролик (24.12)
+    ybuf_np = ybuf.numpy()
+    sbuf = torch.empty((H - X.TOP) * W * 3, dtype=torch.uint8).pin_memory() if c2 else None
     WHITE = torch.ones(3, 1, 1, device=DEV, dtype=torch.float16)
 
     shown = [None]
@@ -313,8 +518,8 @@ def render(key: str, v: dict, dest: Path):
     def emit(fr, j, zz, raw=False):
         nonlocal k
         if c2 and not raw:
-            bot = torch.from_numpy(np.frombuffer(slime.stdout.read(W * (H - X.TOP) * 3), np.uint8)
-                                   .reshape(H - X.TOP, W, 3).copy()).to(DEV).permute(2, 0, 1).half() / 255.0
+            _read_full(slime.stdout, sbuf.numpy())
+            bot = sbuf.to(DEV).view(H - X.TOP, W, 3).permute(2, 0, 1).half() / 255.0
             fr = torch.cat([fr[:, X.Y0:X.Y0 + X.TOP, :], bot], 1)
         t = k / FPS
         rows = []
@@ -324,7 +529,11 @@ def render(key: str, v: dict, dest: Path):
                 rows.append((L.y, L.y + L.rgb.shape[1]))
         shown[0] = fr
         plan.append((j, rows, zz))
-        enc.stdin.write(rgb_yuv420(fr))
+        if use_nvc:
+            enc.put(fr)
+        else:
+            ybuf.copy_(rgb_yuv420(fr))
+            enc.stdin.write(ybuf_np)
         k += 1
         if k % 150 == 0:
             X.progress(f"2581 сборка {dest.name}", k, n_out)
@@ -339,6 +548,7 @@ def render(key: str, v: dict, dest: Path):
         if si + 1 < len(pcs):
             fut = pre.submit(piece_frames_nv12, pcs[si + 1][0], pcs[si + 1][1], pcs[si + 1][2] - pcs[si + 1][1])
         assert len(frs) == n, (ep, a_f, len(frs), n)
+        is709 = m709(ep)
         tr_in = spec["tr"][si]
         tr_out = spec["tr"][si + 1] if si + 1 < len(pcs) else None
         z0, z1, c0, c1 = P["zs"][si]
@@ -353,7 +563,7 @@ def render(key: str, v: dict, dest: Path):
                 for q in range(g):
                     emit(S.floor_dark(S.zoomed(last, (1.0, 0.0, 0.0), 1 + 0.025 * (q + 1)) * (0.92 - 0.06 * q)), -1, None)
         for m, u8 in enumerate(frs):
-            x = nv12_rgb(u8)
+            x = nv12_rgb(u8, is709)
             refs.append(F.interpolate(x[None].float().mean(1, keepdim=True), size=(192, 108), mode="area")[0, 0] * 255)
             fr = X.grade_t(x, P["grade"])
             pp = m / max(1, n - 1)
@@ -389,10 +599,11 @@ def render(key: str, v: dict, dest: Path):
             idx = list(range(n - 8, -1, -7))[:S.GAP["rewind"]]  # кадры перемотки этого куска (с тем же цветом/зумом)
             rw = []
             for q in idx:
-                x = nv12_rgb(frs[q].copy())
+                x = nv12_rgb(frs[q].copy(), is709)
                 pp = q / max(1, n - 1)
                 zz = (z0 + (z1 - z0) * pp, c0[0] + (c1[0] - c0[0]) * pp, c0[1] + (c1[1] - c0[1]) * pp)
                 rw.append(S.zoomed(X.grade_t(x, P["grade"]), zz))
+        _give_back(frs)
         del frs
     if fz:                                                    # стоп-кадр: последний кадр, медленный наезд
         base = last.clone()
@@ -407,14 +618,18 @@ def render(key: str, v: dict, dest: Path):
         emit(end.frame_at(q), -1, None, raw=True)
         q += 1
     del end
-    enc.stdin.close()
-    enc.wait()
+    if use_nvc:
+        enc.close()
+    else:
+        enc.stdin.close()
+        enc.wait()
     if slime:
         slime.kill()
     th_aud.join()
     if aud_err:
         raise aud_err[0]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(vtmp), "-i", str(aud), "-map", "0:v", "-map", "1:a",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *(["-r", str(FPS)] if use_nvc else []), "-i", str(vtmp), "-i", str(aud),
+                    "-map", "0:v", "-map", "1:a",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
                     "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
                     "-metadata:s:v:0", "encoder=", "-metadata:s:v:0", "handler_name=", "-metadata:s:a:0",
@@ -541,7 +756,7 @@ def check_fast(dest: Path, ref: torch.Tensor, plan, c2: bool, rs, chunk: int = 1
     но пачками по chunk кадров на видеокарте: по одному кадру было ~90 мс/кадр (½ времени ролика, 24.12)."""
     from core import gpu_ffmpeg as G
     sw, sh, f = 108, 192, 10
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-threads", "6", "-i", str(dest), "-vf", f"scale={sw}:{sh}:flags=area",
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-hwaccel", "cuda", "-i", str(dest), "-vf", f"scale={sw}:{sh}:flags=area",
                           "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                          capture_output=True, check=True).stdout
     out = torch.from_numpy(np.frombuffer(raw, np.uint8).reshape(-1, sh, sw).copy()).to(DEV).float()
@@ -692,8 +907,13 @@ def batch(reverse: bool, only: str = "") -> int:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         ok = False
-        for alt in (0, 100, 200):                       # брак сверки → тот же сценарий с другим зумом/цветом
-            vv = dict(v, var=v["var"] + alt)
+        # брак сверки → тот же сценарий с другим зумом/цветом; не прошёл трижды (пограничный порог на почти неподвижном
+        # кадре — так же и в одобренном пути, 25.12) → другой одобренный сценарий той же серии
+        ser = v["key"].split("_")[0]
+        alts = [dict(v, var=v["var"] + a) for a in (0, 100, 200)]
+        alts += [dict(v, key=k2) for k2 in KEYS if k2 != v["key"] and k2.split("_")[0] == ser
+                 and (not v.get("long") or long_ok(k2))][:3]
+        for vv in alts:
             tmp = dest.with_name(dest.stem + "_tmp.mp4")
             try:
                 with torch.no_grad():

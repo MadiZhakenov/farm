@@ -56,6 +56,7 @@ B0, BH = 420, 1080                                     # квадрат гейм
 CAP_TOP = 852                                          # верх подписи (frame_check — только выше)
 BANNER_T = TOTAL / 2 - 4.0                              # промокод 8 с по центру ролика (1.5–9.5 с), как 1312
 OV = "cpu"                                             # слои: gpu (overlay_cuda) | cpu (overlay в памяти)
+SHARE = os.environ.get("OSM_NOSHARE") != "1"          # 25.12 (2615): один контекст cuda на рендер — видеопамять 7,9 → 4,3 ГБ, кадры те же
 DEC = "cuvid"                                          # распаковка кусков: cuvid | cuvid32 | nvdec (см. --dec)
 # прошлые партии OneState в той же раскладке/с тем же футажом — с ними тоже 0 общих кадров
 REFS = ["1312_300"]                                    # прошлая партия этого формата (паркур)
@@ -233,7 +234,8 @@ def build(job: dict) -> str:
             # распаковка С НУЖНОГО МЕСТА (-ss до -i: ближайший ключевой кадр заготовки, их каждые 15, лишнее отбрасывается
             # точно по времени) — иначе распаковщик гонит кусок с начала заготовки (замер 16.11: NVDEC 96 %, половина впустую)
             ss = ["-ss", f"{(p['f0'] - 0.5) / FPS:.4f}"] if p["f0"] > 0 else []
-            ins += ["-c:v", "h264_cuvid", *(["-surfaces", "32"] if mode == "cuvid32" else []),
+            share = ["-hwaccel", "cuda", "-hwaccel_device", "gpu"] if SHARE else []   # одно устройство cuda на все входы
+            ins += [*share, "-c:v", "h264_cuvid", *(["-surfaces", "32"] if mode == "cuvid32" else ["-surfaces", "6"] if SHARE else []),
                     "-crop", f"{y}x{sg['sh'] - y - ch}x{x}x{sg['sw'] - x - cw}", "-resize", f"{W}x{bh}", *ss, "-i", sg["path"]]
             geo_f = ""
         f0 = 0 if mode not in ("cpu", "nvdec") else p["f0"]
@@ -255,7 +257,8 @@ def build(job: dict) -> str:
            f"[2:a]asetrate=48000*{job['pitch']},aresample=48000,atrim=0:{TOTAL},afade=t=out:st={TOTAL - 0.3}:d=0.3[a]"]
     dest = Path(job["dest"])
     dest.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
+    cmd = ["ffmpeg", "-v", "error", "-y", *(["-init_hw_device", "cuda=gpu:0"] if SHARE and "h264_cuvid" in ins else []), *ins,
+           "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
            "-frames:v", str(NF), "-t", f"{TOTAL}", *G.NVENC, "-c:a", "aac", "-b:a", "192k", *G.CLEAN, str(dest)]
     with gpu_slot():
         for attempt in range(3):

@@ -291,6 +291,8 @@ def render(S: Slides, car: dict, fmt: str) -> list[torch.Tensor]:
             t *= 0.62                                   # фон приглушён, главный объект — страница стора
             b = S.text(t, [s["label"]], round(54 * k), W // 2, y0 - 6)
             b2 = S.text(t, s["lines"], round(42 * k), W // 2, b[3] + 16)
+            if s.get("lines2"):                         # правка 25.12: строки про разработчика QAS DOO — отдельным блоком
+                b2 = S.text(t, s["lines2"], round(42 * k), W // 2, b2[3] + 20)
             top = b2[3] + 34
             maxw = 712 if fmt == "34" else 788                # карточка целиком в безопасной рамке (x 180–900 / 140–940)
             h = min(ybot - 6 - top, 900 if fmt == "34" else 1060, int(maxw * s["crop"] / 1179))

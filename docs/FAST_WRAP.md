@@ -118,3 +118,5 @@
 - 2 процесса (`procs 2 6 36`): цель — потолок NVENC ≈ 650–700 к/с ≈ 35 роликов/мин.
 - Ноутбук: `WF_IO=ffmpeg` + `WF_DEV=xpu` не проверялись; кодирование там — `h264_qsv` (`core/hw.py`), в `Sink`
   пока `h264_nvenc` / `libx264`.
+
+**Память (25.12, Top 5 Memes: 7,99 ГБ за минуту).** Один `torch.cuda.Stream` на рабочий поток, а не на ролик (у каждого потока CUDA свой кэш); после ролика `src.dec=None`, `gc.collect()`, `empty_cache()`; `set_per_process_memory_fraction` и сторож с выходом при > 7,1 ГБ — образец `output/_work/top5memes/fast.py`. Стало 3–4 ГБ при 2 процессах × 4.

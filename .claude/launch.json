@@ -75,6 +75,17 @@
         "tuner_drops_ear.py"
       ],
       "port": 8776
+    },
+    {
+      "name": "uniq-tool",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-X",
+        "utf8",
+        "uniq_tool_server.py",
+        "--no-window"
+      ],
+      "port": 8796
     }
   ]
 }
