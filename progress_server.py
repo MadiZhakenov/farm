@@ -1624,7 +1624,9 @@ class H(BaseHTTPRequestHandler):
                        else test_send(tid, str(req.get("chat") or "")) if act == "send" else {"ok": False, "msg": "?"})
             else:
                 res = (claude_tab.ask(cid, str(req.get("q") or ""), bool(req.get("again"))) if act == "ask" else claude_tab.force(cid) if act == "force"
-                       else claude_tab.cancel(cid) if act == "cancel" else {"ok": False, "msg": "?"})
+                       else claude_tab.cancel(cid) if act == "cancel"
+                       else claude_tab.answer(cid, str(req.get("id") or ""), req.get("sel"), req.get("own")) if act == "answer"
+                       else {"ok": False, "msg": "?"})
             body = json.dumps(res, ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")

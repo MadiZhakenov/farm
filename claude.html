@@ -32,7 +32,25 @@ nav.tabs a:hover{border-color:#58a6ff}nav.tabs a.on{background:#1f6feb;border-co
 .a .tw{overflow-x:auto}.a table{border-collapse:collapse;font-size:13px;margin:4px 0}.a td,.a th{border:1px solid #30363d;padding:4px 7px;text-align:left;vertical-align:top}
 .a.err{border-color:#6e2b2b;background:#2a1517;color:#ffb1aa}
 .meta{color:#8b949e;font-size:12px;margin:4px 2px 0;display:flex;gap:10px;align-items:flex-start}.meta>details,.meta>span{flex:1;min-width:0}
-.meta summary{cursor:pointer}.meta ol{margin:4px 0 0;padding-left:20px}
+.meta summary{cursor:pointer}.meta ol{margin:4px 0 0;padding-left:20px}.meta li{overflow-wrap:anywhere}
+/* вопрос Клода с вариантами (юзер 26.12) */
+.ask{background:#161b22;border:1px solid #e3b341;border-radius:14px;padding:12px;margin:10px 0 0;box-sizing:border-box;overflow-wrap:anywhere}
+.ask .t{font-weight:700;color:#e3b341;font-size:14px}
+.ask .qq{margin-top:12px}.ask .qq+.qq{border-top:1px solid #30363d;padding-top:12px}
+.ask .hd{color:#8b949e;font-size:12.5px;margin-bottom:3px}.ask .tx{line-height:1.45;white-space:pre-wrap}
+.op{display:flex;gap:10px;align-items:flex-start;width:100%;box-sizing:border-box;text-align:left;margin-top:8px;padding:11px 12px;min-height:44px;
+  background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:12px;font:15px system-ui,sans-serif;line-height:1.35;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.op i{flex:none;width:18px;height:18px;margin-top:1px;border:2px solid #6e7681;border-radius:50%;box-sizing:border-box}.op.m i{border-radius:5px}
+.op span{flex:1;min-width:0;overflow-wrap:anywhere}.op small{display:block;color:#8b949e;font-size:13px;margin-top:2px}
+.op.on{border-color:#1f6feb;background:#12233f}.op.on i{border-color:#58a6ff;background:radial-gradient(#58a6ff 0 45%,transparent 50%)}
+.op.m.on i{background:#58a6ff}
+.ask textarea{width:100%;margin-top:8px;border-radius:12px;display:block}.ask textarea.on{border-color:#1f6feb}
+.ask details{margin:4px 0 0 28px;font-size:13px;color:#8b949e}.ask pre{overflow-x:auto;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px;font-size:12px}
+.ask .go{width:100%;margin-top:12px;height:46px;border:0;border-radius:12px;background:#238636;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+.ask .go:disabled{background:#21262d;color:#8b949e;cursor:default}
+.ask.off .op,.ask.off textarea{opacity:.55;pointer-events:none}
+.asked{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:9px 12px;margin:0 0 6px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.asked div+div{margin-top:7px}.asked b{color:#56d364;font-weight:600}.asked .m{font-size:13px}
 .cp{background:none;border:0;color:#58a6ff;font-size:12.5px;padding:0 2px;cursor:pointer;white-space:nowrap;flex:none}
 .live{color:#8b949e;font-size:13px;margin-top:6px}.live b{color:#e3b341}
 .pend{background:#1f2a37;border:1px solid #30363d;border-radius:10px;padding:9px 12px;margin-top:6px;font-size:13px;color:#c9d1d9;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -94,7 +112,7 @@ nav.tabs a i{font-size:20px}nav.tabs a span{overflow:hidden;text-overflow:ellips
 <div class="chips" id="C"></div></div>
 <div class="bar"><div class="m" id="INFO"></div></div>
 <div id="W"></div>
-<div id="L"><div id="LD"></div><div id="TU"></div><div id="LV"></div><div id="JB"></div></div>
+<div id="L"><div id="LD"></div><div id="TU"></div><div id="LV"></div><div id="AQ"></div><div id="JB"></div></div>
 </div>
 <div id="PL" hidden><div class="plt"><span id="PLT"></span><button id="PLX" title="закрыть">✕</button></div><div class="pls" id="PLS"><button class="pn p" id="PLP">‹</button><video id="PLV" controls playsinline preload="auto"></video><img id="PLI" alt="" hidden><button class="pn n" id="PLN">›</button></div></div>
 <div class="cmp"><div class="st" id="ST" hidden><span class="spin"></span><span id="STT"></span><a id="STA" hidden>написать всё равно</a></div><div class="att" id="AT" hidden></div><div class="in"><button id="A" title="прикрепить фото, видео или файл">📎</button><input type="file" id="F" multiple hidden><textarea id="T" rows="1" placeholder="Вопрос в чат…"></textarea><div class="recbar" id="RB" hidden><span class="dot"></span><b id="RBT">0:00</b><span class="lv"><i id="RBL"></i></span><span class="h">➤ — отправить</span><button id="RBX" title="отменить запись">✕</button></div><button id="M" hidden title="голосовое к вложениям">🎤</button><button id="S" title="голосовое: нажми и говори">🎤</button></div></div>
@@ -128,7 +146,7 @@ let CH=[],cur=decodeURIComponent(location.hash.slice(1))||localStorage.getItem("
 // страница меняет только то, что изменилось: выделение текста и поле ввода не сбиваются (юзер 19.12, телефон)
 let KEEP=new Map(),JSIG=null,LDS=null,LVS=null,chipSig="",appSig=null,dirty=false,touching=false;
 const LOADING='<div class="loading"><span class="spin"></span>загружаю переписку…</div>';
-function resetView(){KEEP.clear();JSIG=null;LVS=null;$("TU").innerHTML="";$("LV").innerHTML="";$("JB").innerHTML="";$("LD").innerHTML=LOADING;LDS=LOADING}
+function resetView(){KEEP.clear();JSIG=null;LVS=null;$("TU").innerHTML="";$("LV").innerHTML="";$("AQ").innerHTML="";$("JB").innerHTML="";$("LD").innerHTML=LOADING;LDS=LOADING}
 let selT=0;document.addEventListener("selectionchange",()=>{selT=Date.now()});
 const selecting=()=>{const s=getSelection();return !!(s&&s.rangeCount&&!s.isCollapsed&&$("L").contains(s.anchorNode)&&Date.now()-selT<60000)};
 function chips(){const C=$("C");
@@ -153,7 +171,7 @@ async function copy(text,b){let ok=false;
     ta.select();ta.setSelectionRange(0,text.length);try{ok=document.execCommand("copy")}catch(e){}ta.remove()}
   b.textContent=ok?"✓ скопировано":"не вышло — выделите пальцем";setTimeout(()=>b.textContent="📋 копировать",1800)}
 const tkey=t=>t.t+"|"+t.q.length+"|"+t.q.slice(0,40);
-const tsig=t=>JSON.stringify([t.q,t.a,t.done,t.end,(t.tools||[]).length,(t.tools||[]).slice(-1)[0],(t.att||[]).length]);
+const tsig=t=>JSON.stringify([t.q,t.a,t.done,t.end,(t.tools||[]).length,(t.tools||[]).slice(-1)[0],(t.att||[]).length,(t.asks||[]).map(a=>a.st)]);
 function qNode(t){const f=document.createDocumentFragment(),at=t.att||[];let q=t.q||"";   // вопрос + превью вложений
   if(at.length)q=q.replace(/\n*📎 Вложения \(\d+\):[\s\S]*$/,"").trim();
   if(q||!at.length)f.append(el("div","q",q));
@@ -162,7 +180,42 @@ function qNode(t){const f=document.createDocumentFragment(),at=t.att||[];let q=t
       l.onclick=e=>{e.preventDefault();const m=at.filter(x=>x.th);plOpen(m,m.indexOf(a))};g.append(l)}
     else g.append(el("span","fl","📄 "+a.n))}f.append(g)}
   return f}
-function turnNode(t){const g=el("div","turn");g.append(qNode(t),ansBlock(t.a));
+// ---- вопросы Клода с вариантами (юзер 26.12): висящий — карточка с кнопками внизу, отвеченные — строкой в переписке
+const pendAsk=()=>{const tu=(TH&&TH.turns)||[],l=tu[tu.length-1];return l&&!l.done?(l.asks||[]).filter(a=>a.st==="wait").pop()||null:null};
+function askedNode(a){const b=el("div","asked");
+  a.qs.forEach((q,i)=>{const r=el("div");r.append(el("div",null,"❓ "+q.q));const v=(a.ans||[])[i];
+    r.append(v?el("b",null,"✓ "+v):el("span","m",a.st==="msg"?"ответ — сообщением ниже":"закрыт без ответа"));b.append(r)});
+  return b}
+const PICK={};                                             // что уже выбрано: переживает перерисовку и смену чата
+function askCard(a){const c=el("div","ask"),n=a.qs.length;c.dataset.id=a.id;
+  const p=PICK[a.id]=PICK[a.id]||{sel:a.qs.map(()=>[]),own:a.qs.map(()=>"")};
+  c.append(el("div","t",n>1?`❓ Клод спрашивает — вопросов: ${n}`:"❓ Клод спрашивает"));
+  const go=el("button","go"),upd=()=>{const left=a.qs.filter((q,i)=>!p.sel[i].length&&!p.own[i].trim()).length;
+    go.disabled=!!left||c.classList.contains("off");
+    go.textContent=c.classList.contains("off")?"отправляю ответ…":!left?"Ответить":n>1&&left<n?`осталось ответить: ${left}`:"выбери вариант"};
+  a.qs.forEach((q,i)=>{const w=el("div","qq");if(q.h)w.append(el("div","hd",(n>1?`${i+1} из ${n} · `:"")+q.h+(q.m?" · можно несколько":"")));
+    w.append(el("div","tx",q.q));const bs=[],ta=el("textarea");
+    const sync=()=>{bs.forEach((b,k)=>{const on=p.sel[i].includes(k);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});ta.classList.toggle("on",!!p.own[i].trim());upd()};
+    q.o.forEach((o,k)=>{const b=el("button","op"+(q.m?" m":"")),s=el("span",null,o.l);b.type="button";if(o.d)s.append(el("small",null,o.d));b.append(el("i"),s);
+      b.onclick=()=>{const on=p.sel[i].includes(k);
+        if(q.m)p.sel[i]=on?p.sel[i].filter(x=>x!==k):[...p.sel[i],k].sort((x,y)=>x-y);
+        else{p.sel[i]=on?[]:[k];p.own[i]="";ta.value=""}sync()};
+      bs.push(b);w.append(b);if(o.p){const d=el("details");d.append(el("summary",null,"посмотреть"),el("pre",null,o.p));w.append(d)}});
+    ta.rows=1;ta.placeholder=q.o.length?"или напиши свой ответ…":"напиши ответ…";ta.value=p.own[i];
+    ta.oninput=()=>{p.own[i]=ta.value;if(!q.m&&ta.value.trim())p.sel[i]=[];ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight+2,innerHeight*.3)+"px";sync()};
+    w.append(ta);c.append(w);sync()});
+  go.onclick=async()=>{if(go.disabled)return;c.classList.add("off");c.dataset.busy="1";upd();let r;
+    try{r=await post("answer",{c:cur,id:a.id,sel:p.sel,own:p.own})}catch(e){r={ok:false,msg:"нет связи с ПК — ответ не ушёл"}}
+    delete c.dataset.busy;if(!r.ok){c.classList.remove("off");upd();alert(r.msg||"не получилось")}else force=false;
+    await loadThread(true)};
+  c.upd=upd;c.append(go);upd();return c}
+function askBox(job){const a=pendAsk(),B=$("AQ"),old=B.firstChild;let ch=false;
+  if((old?old.dataset.id:"")!==(a?a.id:"")){B.innerHTML="";if(a)B.append(askCard(a));ch=true}
+  const c=B.firstChild;if(c&&!c.dataset.busy){const off=!!job&&job.state!=="error";if(c.classList.contains("off")!==off){c.classList.toggle("off",off);c.upd()}}
+  return ch}
+function turnNode(t){const g=el("div","turn"),done=(t.asks||[]).filter(a=>a.st!=="wait");g.append(qNode(t));
+  for(const a of done)g.append(askedNode(a));
+  if(t.a||!(t.asks||[]).length)g.append(ansBlock(t.a));
   const mt=el("div","meta"),s=hm(iso(t.t))+(t.done&&t.end?` · ответ за ${dur(iso(t.end)-iso(t.t))}`:"");
   if(t.tools&&t.tools.length){const dt=el("details");dt.append(el("summary",null,`${s} · действий ${t.tools.length}`));
     const ol=el("ol");t.tools.forEach(x=>ol.append(el("li",null,x)));dt.append(ol);mt.append(dt)}else mt.append(el("span",null,s));
@@ -175,7 +228,7 @@ function jobBox(job){const p=el("div","pend");
   else{p.append(el("span",null,"⚠ не ушло: "+(job.err||"")));const f=el("button","btn","Ещё раз");
     f.onclick=async()=>{const q=job.q;await post("cancel",{c:cur});await post("ask",{c:cur,q});loadThread(true)};p.append(f)}
   if(job.state!=="sending"){const x=el("button","btn","Отменить");
-    x.onclick=async()=>{const r=await post("cancel",{c:cur});if(r.q&&!T.value.trim()){T.value=r.q;grow()}loadThread(true)};p.append(x)}
+    x.onclick=async()=>{const r=await post("cancel",{c:cur});if(r.q&&!job.aid&&!T.value.trim()){T.value=r.q;grow()}loadThread(true)};p.append(x)}
   return p}
 // → true, если что-то в переписке поменялось
 function render(){if(touching||selecting()){dirty=true;return false}dirty=false;
@@ -197,8 +250,10 @@ function render(){if(touching||selecting()){dirty=true;return false}dirty=false;
   for(const n of [...box.children])if(!want.includes(n)){n.remove();ch=true}
   want.forEach((n,i)=>{if(box.children[i]!==n){box.insertBefore(n,box.children[i]||null);ch=true}});
   const last=tu[tu.length-1];
-  const lv=last&&!last.done?`<div class="live"><b>● отвечает</b> · ${dur(Date.now()/1000-iso(last.t))}`+(last.tools&&last.tools.length?` · ${esc(last.tools[last.tools.length-1])}`:"")+"</div>":"";
+  const wait=pendAsk();
+  const lv=wait?`<div class="live"><b>● ждёт твоего ответа</b> · ${dur(Date.now()/1000-iso(wait.t))}</div>`:last&&!last.done?`<div class="live"><b>● отвечает</b> · ${dur(Date.now()/1000-iso(last.t))}`+(last.tools&&last.tools.length?` · ${esc(last.tools[last.tools.length-1])}`:"")+"</div>":"";
   if(lv!==LVS){if(!LVS!==!lv)ch=true;LVS=lv;$("LV").innerHTML=lv}
+  if(askBox(job))ch=true;
   const js=job?JSON.stringify([job.state,job.q,job.err,(job.att||[]).length]):"";
   if(js!==JSIG){JSIG=js;const J=$("JB");J.innerHTML="";if(job){J.append(qNode(job),jobBox(job))}ch=true}
   const sp=$("JB").querySelector(".idle");
@@ -212,12 +267,13 @@ function lockInput(){const tu=(TH&&TH.turns)||[],job=TH&&TH.job,last=tu[tu.lengt
   else if(!TH)why="загружаю переписку…";
   else if(job&&job.state==="wait")why="вопрос ждёт отправки — дождитесь, пока он уйдёт в чат";
   else if(job&&job.state==="sending")why="вставляю вопрос в приложение…";
+  else if(pendAsk())why="";                                 // ждёт ответа — можно и просто написать
   else if(last&&!last.done)why="Клод отвечает — новый вопрос можно будет написать после ответа";
   const lock=sending||voicing||(!!why&&!(force&&!job));
   if($("T").disabled!==lock){$("T").disabled=lock;$("S").disabled=lock;$("A").disabled=lock;$("M").disabled=lock}
   if(rec&&$("S").disabled)$("S").disabled=false;                     // идёт запись — остановить можно всегда
   btnMode()
-  const ph=lock?"подождите…":"Вопрос в чат…";if($("T").placeholder!==ph)$("T").placeholder=ph;
+  const ph=lock?"подождите…":pendAsk()?"Ответ своими словами…":"Вопрос в чат…";if($("T").placeholder!==ph)$("T").placeholder=ph;
   if($("ST").hidden!==!why)$("ST").hidden=!why;if($("STT").textContent!==why)$("STT").textContent=why;
   const sa=!(why&&!sending&&!job&&TH&&last&&!last.done)||force;if($("STA").hidden!==sa)$("STA").hidden=sa}
 let seqN=0,seqDone=0,busyAt=0;
@@ -226,8 +282,11 @@ async function loadThread(jump){if(!cur)return;if(!jump&&busyAt&&Date.now()-busy
   try{d=await (login(await fetch("/api/claude/thread?c="+encodeURIComponent(cur),{cache:"no-cache"}))).json()}finally{if(my===seqN)busyAt=0}
   if(my<seqDone||want!==cur)return;seqDone=my;
   const doc=document.documentElement,nearEnd=innerHeight+scrollY>=doc.scrollHeight-160;TH=d;
-  const ch=render();
-  if((jump||ch&&nearEnd&&document.activeElement!==T)&&!touching&&!selecting())scrollTo(0,doc.scrollHeight)}
+  const was=$("AQ").firstChild,ch=render(),card=$("AQ").firstChild,typing=document.activeElement&&document.activeElement.tagName==="TEXTAREA";
+  if((jump||ch&&nearEnd&&!typing)&&!touching&&!selecting()){
+    const top=document.querySelector(".stick").offsetHeight,free=innerHeight-top-document.querySelector(".cmp").offsetHeight;
+    if(card&&card.offsetHeight>free-20){if(jump||card!==was)scrollTo(0,card.getBoundingClientRect().top+scrollY-top-10)}   // длинный вопрос — с его начала
+    else scrollTo(0,doc.scrollHeight)}}
 // пока палец на переписке или выделен текст — ничего не перерисовываем; отпустили — догоняем
 $("L").addEventListener("touchstart",()=>{touching=true},{passive:true});
 const untouch=()=>{if(!touching)return;touching=false;setTimeout(()=>{if(dirty&&!touching&&!selecting())render()},700)};

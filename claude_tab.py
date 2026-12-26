@@ -70,12 +70,26 @@ def _chat(cid: str) -> dict | None:
 _SR = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 
 
+def _queued(d: dict) -> str | None:
+    """Сообщение, отправленное, пока чат отвечал или ждал ответа на вопрос: приложение пишет его в историю не обычной
+    записью, а вложением queued_command (26.12: на странице такие сообщения пропадали)."""
+    a = d.get("attachment") or {}
+    if d.get("type") != "attachment" or a.get("type") != "queued_command" or (a.get("origin") or {}).get("kind") != "human":
+        return None
+    p = a.get("prompt")
+    if isinstance(p, list):
+        p = "\n".join(b.get("text", "") for b in p if isinstance(b, dict) and b.get("type") == "text")
+    return p if isinstance(p, str) else None
+
+
 def _human(d: dict) -> str | None:
     """Текст вопроса человека (без служебных вставок) или None."""
     import claude_ui as ui
-    t = ui.user_text(d)
-    if t is None or (d.get("origin") or {}).get("kind") not in (None, "human") or d.get("isCompactSummary"):
-        return None
+    t = _queued(d)
+    if t is None:
+        t = ui.user_text(d)
+        if t is None or (d.get("origin") or {}).get("kind") not in (None, "human") or d.get("isCompactSummary"):
+            return None
     t = re.sub(r"</?pasted_content[^>]*>|<[a-z-]+/>", "", _SR.sub("", t)).strip()
     if not t or t.startswith(("[Request interrupted", "<task-notification", "<local-command", "<command-",
                               "This session is being continued from a previous conversation")):
@@ -92,8 +106,79 @@ def _is_end(d: dict) -> bool:
     return (ui.user_text(d) or "").startswith("[Request interrupted")
 
 
+# ---- вопросы Клода с вариантами (AskUserQuestion), юзер 26.12: «добавь возможность кликать ask questions» ----------
+NO_ANS = "[User did not answer this question"            # приложение: вместо ответа пришло обычное сообщение
+
+
+def _ask_new(b: dict, ts: str) -> dict | None:
+    """Вопрос из истории → то, что нужно странице: q текст, h короткое имя, m можно несколько, o варианты."""
+    qs = (b.get("input") or {}).get("questions")
+    out = []
+    for q in qs if isinstance(qs, list) else []:
+        if not isinstance(q, dict) or not q.get("question"):
+            continue
+        opts = [dict(l=str(o.get("label") or ""), d=str(o.get("description") or ""),
+                     **({"p": str(o["preview"])[:4000]} if o.get("preview") else {}))
+                for o in q.get("options") or [] if isinstance(o, dict) and o.get("label")]
+        out.append(dict(q=str(q["question"]), h=str(q.get("header") or ""), m=bool(q.get("multiSelect")), o=opts))
+    return dict(id=b.get("id") or "", t=ts, st="wait", qs=out) if out else None
+
+
+def _ask_done(a: dict, b: dict, res) -> None:
+    """Результат вопроса: done — ответили кнопками в приложении, msg — ответили сообщением, no — закрыт без ответа."""
+    ans = res.get("answers") if isinstance(res, dict) else None
+    if b.get("is_error") or not isinstance(ans, dict):
+        a["st"] = "no"
+        return
+    vals = [str(ans.get(q["q"]) or "") for q in a["qs"]]
+    a["ans"] = ["" if v.startswith(NO_ANS) else v for v in vals]
+    a["st"] = "done" if any(a["ans"]) else "msg"
+
+
+def _pending(tu: list[dict]) -> dict | None:
+    """Вопрос, на который чат ждёт ответа прямо сейчас."""
+    if not tu or tu[-1].get("done"):
+        return None
+    return next((a for a in reversed(tu[-1].get("asks") or []) if a["st"] == "wait"), None)
+
+
+def _answer_text(qs: list[dict], sel: list, own: list) -> str | None:
+    rows = []
+    for i, q in enumerate(qs):
+        ks = sel[i] if i < len(sel) and isinstance(sel[i], list) else []
+        a = [q["o"][k]["l"] for k in ks if isinstance(k, int) and 0 <= k < len(q["o"])]
+        t = str(own[i] or "").strip() if i < len(own) else ""
+        if t:
+            a.append(t)
+        if not a:
+            return None
+        rows.append((q["h"] or q["q"][:80], ", ".join(a)))
+    if len(rows) == 1:
+        return f"Ответ на вопрос «{rows[0][0]}»: {rows[0][1]}"
+    return "Ответы на вопросы:\n" + "\n".join(f"• {h}: {a}" for h, a in rows)
+
+
+def answer(cid: str, aid: str, sel, own) -> dict:
+    """Нажали вариант на странице. Уходит обычным сообщением в чат: приложение само закрывает висящий вопрос и передаёт
+    Клоду, что ответ — в этом сообщении (так ушёл ответ в n1_main_chat 26.12 16:34). Вслепую по окну не щёлкаем."""
+    c = _chat(cid)
+    if not c:
+        return {"ok": False, "msg": "чат не найден"}
+    a = _pending(turns(c))
+    if not a or a["id"] != aid:
+        return {"ok": False, "gone": True, "msg": "На этот вопрос уже ответили."}
+    text = _answer_text(a["qs"], sel if isinstance(sel, list) else [], own if isinstance(own, list) else [])
+    if not text:
+        return {"ok": False, "msg": "выбери вариант в каждом вопросе"}
+    return ask(cid, text, again=True, aid=aid)
+
+
 def _tool(b: dict) -> str:
     i = b.get("input") or {}
+    if b.get("name") == "AskUserQuestion":
+        q = i.get("questions")
+        q = q[0] if isinstance(q, list) and q and isinstance(q[0], dict) else {}
+        return "❓ вопрос: " + (str(q.get("question") or "").splitlines() or [""])[0][:80]
     w = i.get("description") or i.get("command") or i.get("file_path") or i.get("pattern") or i.get("url") or ""
     return f"{b.get('name', '?')}: {str(w).splitlines()[0][:90]}" if w else str(b.get("name", "?"))
 
@@ -114,6 +199,8 @@ def turns(c: dict, n: int = 15) -> list[dict]:
     out = out[-n:]
     for t in out:
         t["tools"] = t["tools"][-40:]
+        if not t["asks"]:
+            t.pop("asks")
     _turns_cache[c["id"]] = (key, out)
     return out
 
@@ -121,11 +208,19 @@ def turns(c: dict, n: int = 15) -> list[dict]:
 def _parse(records: list[dict]) -> list[dict]:
     out: list[dict] = []
     cur = None
+
+    def close():                                              # ход закончился, а ответа на вопрос так и не было
+        for a in cur["asks"] if cur else []:
+            if a["st"] == "wait":
+                a["st"] = "no"
     for d in records:
         q = _human(d)
         ts = d.get("timestamp") or ""
         if q is not None:
-            cur = dict(q=q, a="", tools=[], t=ts, done=False)
+            if cur:
+                close()
+                cur["done"] = True                            # дальше отвечает уже на новое сообщение
+            cur = dict(q=q, a="", tools=[], asks=[], t=ts, done=False)
             out.append(cur)
             continue
         if cur is None:
@@ -136,7 +231,17 @@ def _parse(records: list[dict]) -> list[dict]:
                     cur["a"] = b["text"]
                 elif b.get("type") == "tool_use":
                     cur["tools"].append(_tool(b))
+                    a = _ask_new(b, ts) if b.get("name") == "AskUserQuestion" and not d.get("isSidechain") else None
+                    if a and all(x["id"] != a["id"] for x in cur["asks"]):
+                        cur["asks"].append(a)
+        elif d.get("type") == "user" and cur["asks"] and isinstance((d.get("message") or {}).get("content"), list):
+            for b in d["message"]["content"]:
+                if isinstance(b, dict) and b.get("type") == "tool_result":
+                    a = next((x for x in cur["asks"] if x["id"] == b.get("tool_use_id")), None)
+                    if a:
+                        _ask_done(a, b, d.get("toolUseResult"))
         if _is_end(d):
+            close()
             cur["done"], cur["end"] = True, ts
         elif d.get("type") in ("assistant", "user"):
             cur["done"] = False                                # уведомление/продолжение после конца хода
@@ -197,8 +302,14 @@ def _sender(cid: str) -> None:
             ui.remember_titles(chats())
             if c and _landed(c, j["q"], j["t"] - 5):           # уже в чате (дошёл раньше) — второй раз не вставляем
                 r = {"ok": True}
+            elif c and j.get("aid") and (_pending(turns(c)) or {}).get("id") != j["aid"]:
+                r = {"ok": False, "msg": "пока ответ ждал отправки, на вопрос уже ответили в приложении"}
             else:
                 r = ui.send(c["id"], c["title"], Path(c["tr"]), j["q"]) if c else {"ok": False, "msg": "чат пропал"}
+                if c and not r.get("ok"):                      # старый чат ожил с новым файлом истории (26.12: «не ушло»,
+                    c2 = next((x for x in chats(True) if x["id"] == cid), None)      # а сообщение в чате) — смотрим его
+                    if c2 and c2["tr"] != c["tr"] and _landed(c2, j["q"], j["t"] - 5):
+                        r = {"ok": True}
         except Exception as e:                                # окно закрыли посреди отправки и т. п.
             r = {"ok": False, "msg": f"ошибка отправки: {e}"}
     log(f"{c['title'] if c else cid}: ушло в приложение — {r.get('ok')} {r.get('msg') or ''} | {j['q'][:80]}")
@@ -208,7 +319,7 @@ def _sender(cid: str) -> None:
         j.update(state="error", err=r.get("msg"))
 
 
-def ask(cid: str, q: str, again: bool = False) -> dict:
+def ask(cid: str, q: str, again: bool = False, aid: str = "") -> dict:
     q = (q or "").strip()[:MAX_Q]
     if not q:
         return {"ok": False, "msg": "пустой вопрос"}
@@ -225,7 +336,7 @@ def ask(cid: str, q: str, again: bool = False) -> dict:
     with LOCK:
         if (JOBS.get(cid) or {}).get("state") in ("wait", "sending"):
             return {"ok": False, "msg": "предыдущий вопрос в этот чат ещё не ушёл"}
-        JOBS[cid] = dict(state="wait", q=q, t=time.time())
+        JOBS[cid] = dict(state="wait", q=q, t=time.time(), **({"aid": aid} if aid else {}))
     threading.Thread(target=_sender, args=(cid,), daemon=True).start()
     return {"ok": True}
 
@@ -259,7 +370,7 @@ def thread(cid: str) -> dict:
         if j.get("state") == "error":                       # «не ушло», а он в чате — значит дошёл
             JOBS.pop(cid, None)
         j = None                                              # в переписке он уже есть — второй пузырь не рисуем
-    return {"turns": tu, "job": {k: j[k] for k in ("state", "q", "t", "err") if k in j} if j else None,
+    return {"turns": tu, "job": {k: j[k] for k in ("state", "q", "t", "err", "aid") if k in j} if j else None,
             "idle": round(ui.idle_seconds()), "need": IDLE_NEED}
 
 

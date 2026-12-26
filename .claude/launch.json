@@ -86,6 +86,16 @@
         "--no-window"
       ],
       "port": 8796
+    },
+    {
+      "name": "ask-mock",
+      "runtimeExecutable": "C:\\Users\\user\\Documents\\GitHub\\farm\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "-X",
+        "utf8",
+        "C:\\Users\\user\\AppData\\Local\\Temp\\claude\\s\\128640114946\\scratchpad\\mock\\srv.py"
+      ],
+      "port": 8799
     }
   ]
 }
