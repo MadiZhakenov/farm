@@ -183,7 +183,7 @@ function qNode(t){const f=document.createDocumentFragment(),at=t.att||[];let q=t
 // ---- вопросы Клода с вариантами (юзер 26.12): висящий — карточка с кнопками внизу, отвеченные — строкой в переписке
 const pendAsk=()=>{const tu=(TH&&TH.turns)||[],l=tu[tu.length-1];return l&&!l.done?(l.asks||[]).filter(a=>a.st==="wait").pop()||null:null};
 function askedNode(a){const b=el("div","asked");
-  a.qs.forEach((q,i)=>{const r=el("div");r.append(el("div",null,"❓ "+q.q));const v=(a.ans||[])[i];
+  a.qs.forEach((q,i)=>{const r=el("div");const h=el("div");h.innerHTML="❓ "+inl(q.q);r.append(h);const v=(a.ans||[])[i];
     r.append(v?el("b",null,"✓ "+v):el("span","m",a.st==="msg"?"ответ — сообщением ниже":"закрыт без ответа"));b.append(r)});
   return b}
 const PICK={};                                             // что уже выбрано: переживает перерисовку и смену чата
@@ -194,7 +194,7 @@ function askCard(a){const c=el("div","ask"),n=a.qs.length;c.dataset.id=a.id;
     go.disabled=!!left||c.classList.contains("off");
     go.textContent=c.classList.contains("off")?"отправляю ответ…":!left?"Ответить":n>1&&left<n?`осталось ответить: ${left}`:"выбери вариант"};
   a.qs.forEach((q,i)=>{const w=el("div","qq");if(q.h)w.append(el("div","hd",(n>1?`${i+1} из ${n} · `:"")+q.h+(q.m?" · можно несколько":"")));
-    w.append(el("div","tx",q.q));const bs=[],ta=el("textarea");
+    const tx=el("div","tx");tx.innerHTML=inl(q.q);w.append(tx);const bs=[],ta=el("textarea");
     const sync=()=>{bs.forEach((b,k)=>{const on=p.sel[i].includes(k);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});ta.classList.toggle("on",!!p.own[i].trim());upd()};
     q.o.forEach((o,k)=>{const b=el("button","op"+(q.m?" m":"")),s=el("span",null,o.l);b.type="button";if(o.d)s.append(el("small",null,o.d));b.append(el("i"),s);
       b.onclick=()=>{const on=p.sel[i].includes(k);
@@ -285,7 +285,7 @@ async function loadThread(jump){if(!cur)return;if(!jump&&busyAt&&Date.now()-busy
   const was=$("AQ").firstChild,ch=render(),card=$("AQ").firstChild,typing=document.activeElement&&document.activeElement.tagName==="TEXTAREA";
   if((jump||ch&&nearEnd&&!typing)&&!touching&&!selecting()){
     const top=document.querySelector(".stick").offsetHeight,free=innerHeight-top-document.querySelector(".cmp").offsetHeight;
-    if(card&&card.offsetHeight>free-20){if(jump||card!==was)scrollTo(0,card.getBoundingClientRect().top+scrollY-top-10)}   // длинный вопрос — с его начала
+    if(card&&!TH.job&&card.offsetHeight>free-20){if(jump||card!==was)scrollTo(0,card.getBoundingClientRect().top+scrollY-top-10)}   // длинный вопрос — с его начала
     else scrollTo(0,doc.scrollHeight)}}
 // пока палец на переписке или выделен текст — ничего не перерисовываем; отпустили — догоняем
 $("L").addEventListener("touchstart",()=>{touching=true},{passive:true});
