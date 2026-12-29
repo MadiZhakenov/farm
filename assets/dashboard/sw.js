@@ -1,7 +1,7 @@
 // Мгновенное открытие дашборда (21.12): страница берётся из памяти телефона сразу, свежая версия — следом в фоне.
 // Внешняя ссылка идёт через Tailscale Funnel: только соединение там занимает 1–6 с — без этого страница ждала его каждый раз.
-const C = "dash-v3";                                     // поменяли меню/страницы и надо показать сразу — увеличить номер (23.12)
-const PAGES = ["/", "/tasks", "/projects", "/tests", "/done", "/launch", "/queue", "/trends", "/claude"];
+const C = "dash-v5";                                     // поменяли меню/страницы и надо показать сразу — увеличить номер (23.12)
+const PAGES = ["/", "/decide", "/checks", "/events", "/tasks", "/projects", "/tests", "/done", "/launch", "/queue", "/trends", "/claude"];
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   let old = false;
@@ -35,5 +35,35 @@ self.addEventListener("fetch", (e) => {
     }
     if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
     return net;
+  })());
+});
+
+// Уведомления (29.12): сервер шлёт их через webpush.py, даже когда сайт закрыт. Нажали — открывается нужная вкладка.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch (x) { d = { ti: "Дашборд", b: e.data ? e.data.text() : "" }; }
+  e.waitUntil((async () => {
+    await self.registration.showNotification(d.ti || "Дашборд", { body: d.b || "", tag: d.tag || undefined, renotify: !!d.tag,
+      icon: "/icon-192.png", badge: "/icon-192.png", data: { u: d.u || "/events" } });
+    if (typeof d.n === "number" && navigator.setAppBadge) await (d.n ? navigator.setAppBadge(d.n) : navigator.clearAppBadge()).catch(() => {});
+  })());
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const u = new URL((e.notification.data || {}).u || "/events", self.location.origin).href;
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const c = cs.find((x) => x.visibilityState === "visible") || cs[0];
+    if (!c) return self.clients.openWindow(u);
+    c.postMessage({ go: u });                              // страница сама перейдёт (nav.js): так работает и на iPhone
+    return c.focus ? c.focus().catch(() => {}) : undefined;
+  })());
+});
+self.addEventListener("pushsubscriptionchange", (e) => {   // браузер сменил адрес — подписываемся заново сами
+  e.waitUntil((async () => {
+    const old = e.oldSubscription, o = old && old.options;
+    const s = e.newSubscription || (o && await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: o.applicationServerKey }));
+    if (s) await fetch("/api/push/sub", { method: "POST", headers: { "Content-Type": "application/json", "X-Farm": "1" },
+      body: JSON.stringify({ sub: s.toJSON(), name: "обновлённое устройство", old: old ? old.endpoint : "" }) });
   })());
 });

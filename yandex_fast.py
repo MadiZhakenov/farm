@@ -50,12 +50,20 @@ def use_cpu_encoder(flag: bool) -> None:
 AOUT = ["-c:a", "aac", "-b:a", "192k", "-ar", "44100"]
 
 
+def _slot(gpu: bool):
+    """Общая очередь к видеокарте (все чаты): 29.12 без неё 8 сборок + заготовки + чужой расчёт заняли 7,97 ГБ из 8."""
+    import contextlib
+    from core import gpu_slots as GS
+    return GS.gpu_slot() if gpu and GS._NV else contextlib.nullcontext()
+
+
 def run(cmd: list[str], dest: Path) -> np.ndarray:
     """ffmpeg; если в команде есть выход «pipe:1» — кадры-миниатюры 54×96 того, что ушло в кодировщик (проверка без
     повторной распаковки готового файла)."""
     if cmd[0] == "ffmpeg" and FT > 0:              # 8 сборок × 20 потоков фильтров = толчея: CPU ×5 на ролик (28.12)
         cmd = ["ffmpeg", "-filter_complex_threads", str(FT), "-filter_threads", str(FT), *cmd[1:]]
-    r = subprocess.run(cmd, capture_output=True)
+    with _slot("h264_nvenc" in cmd or "h264_cuvid" in cmd):
+        r = subprocess.run(cmd, capture_output=True)
     if r.returncode != 0 or not dest.exists():
         raise RuntimeError(r.stderr.decode(errors="ignore")[-1200:])
     return np.frombuffer(r.stdout, np.uint8).reshape(-1, 96, 54, 3) if r.stdout else np.zeros((0, 96, 54, 3), np.uint8)
@@ -79,7 +87,123 @@ def dec(path: Path, resize=None, crop=None, ss=None) -> tuple[list[str], str]:
         pre += f"scale={resize[0]}:{resize[1]}:flags=bilinear,"
     a = ["-threads", "3"] + (["-ss", f"{ss:.3f}"] if ss else []) + ["-i", str(path)]
     return a, pre
+
+
+# 29.12: реклама одна на 1000 роликов, а её масштаб, размытая подложка и скругление считались заново в каждом (62 с процессора
+# на 12 с ролика). Теперь готовый слой рекламы делается один раз (bake), полный кадр распаковывает видеокарта — 12 с процессора.
+BAKE = ROOT / "output/_work/yfast/bake"
+GPUDEC = os.environ.get("YF_GPUDEC", "1") == "1" and __import__("shutil").which("nvidia-smi") is not None
+
+
+def _gdec(path: Path, crop=None, ss=None) -> tuple[list[str], str] | None:
+    """Распаковка полного кадра видеокартой (на ПК), кадры — в обычной памяти."""
+    if not GPUDEC:
+        return None
+    a = G.gpu_input(path, crop=crop, ss=ss)
+    return ["-surfaces", "8", *a], ""
+
+
+def _bdec(p: Path) -> list[str]:
+    """Вход готового слоя: на ПК распаковывает видеокарта (слой плотный, 16 Мбит/с), на ноутбуке — процессор."""
+    return ["-surfaces", "8", "-c:v", "h264_cuvid", "-i", str(p)] if GPUDEC else ["-threads", "2", "-i", str(p)]
+
+
+_LOCK = __import__("threading").Lock()
+
+
+def _local(p: Path) -> Path:
+    """Ноутбук: слой (50–100 МБ) один раз копируется на свой диск, а не тянется по сети на каждый ролик."""
+    from core.farm_node import local_dir
+    q = local_dir(p)
+    if q == p:                                           # главный ПК — файл и так на своём диске
+        return p
+    with _LOCK:
+        if not q.exists() or q.stat().st_size != p.stat().st_size:
+            q.parent.mkdir(parents=True, exist_ok=True)
+            t = q.with_suffix(f".{os.getpid()}.part")
+            __import__("shutil").copyfile(p, t)
+            os.replace(t, q)
+    return q
+
+
+def bake(ad: Path, kind: str, bg: tuple = (), title: list[str] | None = None, make: bool = False) -> Path | None:
+    """Готовый слой рекламы: C — полоса 1080×1160 с размытой подложкой; F — реклама с рамкой и уголками на цвете bg
+    (от заголовка не зависит). Нет файла → None (прежний путь)."""
+    key = hashlib.md5(str(ad.relative_to(ROOT)).replace(chr(92), "/").encode()).hexdigest()[:8]
+    p = BAKE / f"{ad.stem}_{key}_{kind}{'%02x%02x%02x' % tuple(bg) if bg else ''}.mp4"
+    if p.exists() or not make:
+        return _local(p) if p.exists() else None
+    BAKE.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(f".{os.getpid()}.part.mp4")
+    if kind == "F":
+        bgp, corners = layers_F(title, bg)
+        x0, y0, w, h = FB
+        ins = ["-i", str(bgp)] + [a for q in corners for a in ("-i", str(q[0]))]
+        fg = (f"[1:v]crop={w}:{h}:{x0}:{y0},format=yuv420p,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N[bg];"
+              f"[0:v]scale={F_W}:{F_H}:flags=bilinear,fps={FPS},format=yuv420p[ad];[bg][ad]overlay=6:6:shortest=1[c0]")
+        for i, (_, x, y) in enumerate(corners):
+            fg += (f";[{2 + i}:v]format=yuva420p,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N[k{i}];"
+                   f"[c{i}][k{i}]overlay={x - x0}:{y - y0}:shortest=1[{'v' if i == 3 else f'c{i + 1}'}]")
+    else:
+        ins = ["-i", str(mask_C())]
+        fg = (f"[0:v]scale={C_AW}:{C_AH}:flags=bilinear,fps={FPS},format=yuv420p,split[a1][a2];"
+              f"[a1]scale=270:480:flags=fast_bilinear,crop=270:290:0:95,boxblur=10:2,eq=brightness=-0.18:saturation=0.8,"
+              f"scale={W}:{C_AH}:flags=fast_bilinear,format=yuv420p[bg];"
+              f"[1:v]format=gray,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N[mk];[a2]format=yuva420p[af];[af][mk]alphamerge[afr];"
+              f"[bg][afr]overlay={(W - C_AW) // 2}:0:shortest=1[v]")
+    with _slot(True):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(ad), *ins, "-filter_complex", fg, "-map", "[v]", "-an", "-r", str(FPS), "-c:v", "h264_nvenc",
+                            "-preset", "p5", "-rc", "vbr", "-cq", "14", "-b:v", "0", "-g", "30", "-bf", "0", str(tmp)], capture_output=True)
+    if r.returncode or packets(tmp) != packets(ad):
+        raise RuntimeError(f"слой {p.name}: кадров {packets(tmp) if tmp.exists() else 0} из {packets(ad)} {r.stderr.decode(errors='ignore')[-300:]}")
+    os.replace(tmp, p)
+    return p
+
+
 TH = ",split=2[vo][vt];[vt]scale=54:96:flags=area,format=rgb24[th]"
+
+
+# 29.12: то, что в партии повторяется целиком (A — вся реклама после вступления, F — реклама с тем же цветом и заголовком),
+# кодируется один раз на машину и дальше копируется без перекодирования: A 58 → 5 с процессора на ролик 38 с, F → только звук.
+ONCE = os.environ.get("YF_ONCE", "1") == "1"
+_KL: dict = {}
+
+
+def _venc_once() -> list[str]:
+    """Одноразовые куски и вступление A — одинаковые настройки (иначе не склеить): без B-кадров, качество выше (cq 24)."""
+    v = venc()
+    return [("24" if i and v[i - 1] == "-cq" else a) for i, a in enumerate(v)] + ["-bf", "0"]
+
+
+def _once(key: str, cmd_of) -> tuple[Path, np.ndarray]:
+    """(готовое видео без звука, миниатюры всех его кадров — распакованы из него же). cmd_of() → (входы, граф с [v])."""
+    from core.farm_node import local_dir
+    d = local_dir(ROOT / "output/_work/yfast/once")
+    v = d / (hashlib.md5(key.encode()).hexdigest()[:16] + ".mp4")
+    n = v.with_suffix(".npy")
+    with _LOCK:
+        lk = _KL.setdefault(v.name, __import__("threading").Lock())
+    with lk:
+        if not (v.exists() and n.exists()):
+            d.mkdir(parents=True, exist_ok=True)
+            tmp = v.with_name(f"{v.stem}.{os.getpid()}.part.mp4")
+            ins, fg = cmd_of()
+            run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", fg, "-map", "[v]", "-an", "-r", str(FPS), *_venc_once(), *G.CLEAN, str(tmp)], tmp)
+            th = thumbs(tmp)
+            if len(th) != packets(tmp) or len(th) < FPS:
+                raise RuntimeError(f"одноразовое видео: кадров {len(th)} / {packets(tmp)}")
+            t2 = n.with_name(f"{n.stem}.{os.getpid()}.part.npy")
+            np.save(t2, th)
+            os.replace(t2, n)
+            os.replace(tmp, v)
+    return v, np.load(n)
+
+
+def _mux(vin: list[str], wav: Path, dest: Path, total: float) -> None:
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", *vin, "-i", str(wav), "-map", "0:v", "-map", "1:a", "-c:v", "copy", *AOUT, "-t", f"{total:.3f}",
+                        *G.CLEAN, str(dest)], capture_output=True)
+    if r.returncode or not dest.exists():
+        raise RuntimeError(r.stderr.decode(errors="ignore")[-1200:])
 
 
 def outs(dest: Path, total: float) -> list[str]:
@@ -122,6 +246,7 @@ def _rr_mask(w: int, h: int, r: int, ss: int = 4) -> Image.Image:
 F_S, F_Y, F_R = 0.8, 352, 36
 F_W, F_H = G._even(W * F_S), G._even(H * F_S)            # 864 × 1536
 F_X = (W - F_W) // 2                                       # 108
+FB = (F_X - 6, F_Y - 6, F_W + 12, F_H + 12)              # область слоя F на кадре: реклама + рамка + уголки (102, 346, 876×1548)
 
 
 def layers_F(title: list[str], bg: tuple) -> tuple[Path, list[tuple[Path, int, int]]]:
@@ -330,11 +455,37 @@ def render_A(ad: Path, dest: Path, wav: Path, face: str, fs: float, cap: list[st
     t = cap_layer(cap, dest.stem)
     hf = ",hflip" if flip else ""
     sp = f",setpts=PTS/{speed},fps={FPS}" if speed != 1 else ""
+    if ONCE and speed == 1:
+        adv, ath = _once(f"A3|{ad.relative_to(ROOT)}|{ad.stat().st_size}", lambda: (dec(ad)[0], f"[0:v]fps={FPS},scale={W}:{H},format=yuv420p,setsar=1,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709[v]"))
+        nf = int(round(fd * FPS))
+        head = dest.with_name(dest.stem + "_h.mp4")
+        lst = dest.with_name(dest.stem + "_h.txt")
+        fg = (f"[0:v]setpts=PTS-STARTPTS,fps={FPS},scale={W}:{H}{hf},format=yuv420p[f];[1:v]format=yuva420p,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N[tt];"
+              f"[f][tt]overlay=0:0:shortest=1,setsar=1,trim=end_frame={nf},setpts=N/{FPS}/TB,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709[v]")
+        try:
+            run(["ffmpeg", "-v", "error", "-y", "-ss", f"{fs:.2f}", "-t", f"{fd + 0.3:.2f}", "-threads", "2", "-i", str(GEN / f"{face}.mp4"), "-i", str(t),
+                 "-filter_complex", fg, "-map", "[v]", "-an", "-r", str(FPS), *_venc_once(), *G.CLEAN, str(head)], head)
+            if packets(head) != nf:                       # лишний кадр в начале сдвинул бы рекламу относительно звука
+                raise RuntimeError(f"вступление A: кадров {packets(head)} вместо {nf}")
+            lst.write_text("".join(f"file '{x.as_posix()}'\n" for x in (head, adv)), encoding="utf-8")
+            _mux(["-f", "concat", "-safe", "0", "-i", str(lst)], wav, dest, total)
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-threads", "2", "-i", str(dest), "-an", "-frames:v", str(nf + 30), "-vf", "scale=54:96:flags=area", "-f", "rawvideo",
+                                  "-pix_fmt", "rgb24", "-"], capture_output=True)
+        finally:
+            head.unlink(missing_ok=True)
+            lst.unlink(missing_ok=True)
+        j = np.frombuffer(raw.stdout, np.uint8).reshape(-1, 96, 54, 3)          # вступление + секунда за стыком — из готового файла
+        if len(j) != nf + 30 or raw.stderr.strip():
+            raise RuntimeError(f"стык A: кадров {len(j)} {raw.stderr[-200:]!r}")
+        dj = np.abs(j[nf:].astype(np.int16) - ath[:30].astype(np.int16)).mean()
+        if dj > 4:
+            raise RuntimeError(f"стык A: реклама после вступления не та ({dj:.1f})")
+        return total, np.concatenate([j[:nf], ath])
     fg = (f"[0:v]trim=0:{fd},setpts=PTS-STARTPTS,fps={FPS},scale={W}:{H}{hf},format=yuv420p[f];"
           f"[2:v]format=yuva420p[tt];[f][tt]overlay=0:0:shortest=1,setsar=1[fa];"
           f"[1:v]fps={FPS},format=yuv420p,setsar=1[ad];[fa][ad]concat=n=2:v=1:a=0{sp}{TH};[3:a]anull[a]")
     th = run(["ffmpeg", "-v", "error", "-y", "-ss", f"{fs:.2f}", "-t", f"{fd + 0.3:.2f}", "-i", str(GEN / f"{face}.mp4"),
-              *([] if CPUDEC else ["-hwaccel", "cuda"]), *(["-threads", "3"] if CPUDEC else []), "-i", str(ad), "-loop", "1", "-framerate", str(FPS), "-t", f"{fd + 0.2:.2f}", "-i", str(t),
+              *dec(ad)[0], "-loop", "1", "-framerate", str(FPS), "-t", f"{fd + 0.2:.2f}", "-i", str(t),
               "-i", str(wav), "-filter_complex", fg, *outs(dest, total)], dest)
     return total, th
 
@@ -344,6 +495,18 @@ def render_F(ad: Path, dest: Path, wav: Path, title: list[str], bg: tuple, speed
     total = D / speed
     bgp, corners = layers_F(title, bg)
     sp = f"setpts=PTS/{speed}," if speed != 1 else ""
+    bk = bake(ad, "F", bg) if speed == 1 else None
+    if bk and ONCE:
+        v, vth = _once(f"F2|{bk.name}|{bgp.name}", lambda: ([*_bdec(bk), "-i", str(bgp)],
+                       f"[1:v]format=yuv420p,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N[bg];[0:v]setsar=1,format=yuv420p[ad];"
+                       f"[bg][ad]overlay={FB[0]}:{FB[1]}:shortest=1,setsar=1[v]"))
+        _mux(["-i", str(v)], wav, dest, total)
+        return total, vth
+    if bk:                                               # рамка и уголки уже в слое — одна накладка
+        fg = (f"[1:v]format=yuv420p,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N[bg];[0:v]setsar=1,format=yuv420p[ad];"
+              f"[bg][ad]overlay={FB[0]}:{FB[1]}:shortest=1,setsar=1{TH};[2:a]anull[a]")
+        th = run(["ffmpeg", "-v", "error", "-y", *_bdec(bk), "-i", str(bgp), "-i", str(wav), "-filter_complex", fg, *outs(dest, total)], dest)
+        return total, th
     a0, p0 = dec(ad, resize=(F_W, F_H))
     ins = [*a0, "-i", str(bgp)]
     for p, _, _ in corners:
@@ -368,14 +531,15 @@ def render_C(ad: Path, dest: Path, wav: Path, slime: Path, slime_t0: float, crop
     t0 = max(0.0, min(slime_t0, dur(slime) - total - 1.5))
     sp = f"setpts=PTS/{speed}," if speed != 1 else ""
     hf = ",hflip" if mirror else ""
-    a0, p0 = dec(ad, resize=(C_AW, C_AH))
-    a1, p1 = dec(slime, crop=(0, crop_y, W, C_OH), ss=t0)
+    bk = bake(ad, "C") if speed == 1 else None
+    a0, p0 = (_bdec(bk), "") if bk else dec(ad, resize=(C_AW, C_AH))
+    a1, p1 = _gdec(slime, crop=(0, crop_y, W, C_OH), ss=t0) or dec(slime, crop=(0, crop_y, W, C_OH), ss=t0)
     ins = [*a0, *a1, "-i", str(mask_C()), "-i", str(wav)]
-    fg = (f"[0:v]{p0}{sp}fps={FPS},format=yuv420p,split[a1][a2];"
+    fg = (f"[0:v]setsar=1,format=yuv420p[adpart];[2:v]nullsink;" if bk else f"[0:v]{p0}{sp}fps={FPS},format=yuv420p,split[a1][a2];"
           f"[a1]scale=270:480:flags=fast_bilinear,crop=270:290:0:95,boxblur=10:2,eq=brightness=-0.18:saturation=0.8,"
           f"scale={W}:{C_AH}:flags=fast_bilinear,format=yuv420p[bg];"
           f"[2:v]format=gray,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N[mk];[a2]format=yuva420p[af];[af][mk]alphamerge[afr];"
-          f"[bg][afr]overlay={(W - C_AW) // 2}:0:shortest=1[adpart];"
+          f"[bg][afr]overlay={(W - C_AW) // 2}:0:shortest=1[adpart];") + (
           f"[1:v]{p1}fps={FPS}{hf},setsar=1,format=yuv420p[op];[op][adpart]vstack=inputs=2:shortest=1,setsar=1{TH};"
           f"[3:a]anull[a]")
     th = run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", fg, *outs(dest, total)], dest)
@@ -448,10 +612,14 @@ def src_marks(ad: Path) -> tuple[set, set]:
     return _SRC[k]
 
 
-def check(p: Path, want: float, th: np.ndarray, base_bad=None, speed: float = 1.0, src=None, lead: int = 0) -> str:
+def check(p: Path, want: float, th: np.ndarray, base_bad=None, speed: float = 1.0, src=None, lead: int = 0,
+          face=None) -> str:
     """th — миниатюры кадров, отданных в кодировщик. base_bad() — (плохих в рекламе, самая длинная серия) по запросу.
-    src — src_marks(реклама), lead — кадров до рекламы (лицо в A): кадр b готового = кадр b − lead рекламы."""
+    src — src_marks(реклама), lead — кадров до рекламы (лицо в A): кадр b готового = кадр b − lead рекламы.
+    face — (почти-повторы клипа лица, кадр начала): лица сгенерированы ~24 к/с → повтор каждого 5-го кадра — своё."""
     def own(b: int, sets) -> bool:
+        if face is not None and b < lead:
+            return any((b + face[1] + o) in face[0] for o in (-1, 0, 1))
         return any((b - lead + o) in s for s in sets for o in (-1, 0, 1))
     w, h, fps, D = probe(p)
     if (w, h) != (W, H) or abs(fps - FPS) > 0.01:

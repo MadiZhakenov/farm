@@ -463,6 +463,10 @@ def build(dlv: dict, tsets: list[dict], queue: dict) -> dict[str, dict]:
                 st, cls = "копируется на NAS", "wait"
             elif worst == "count":
                 st, cls = "сдан · считаю NAS", "wait"
+            elif rp and rp[0].get("state") == "check":         # автопроверка перед «сдано» (29.12, check_tab.py)
+                st, cls = "сдан · Клод проверяет файлы", "wait"
+            elif rp and rp[0].get("state") == "checkbad":
+                st, cls = "проверка нашла брак", "bad"
             else:
                 st, cls = "сдан", "ok"
             if t_last_tz > dl_at + 3600:

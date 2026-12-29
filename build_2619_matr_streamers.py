@@ -295,11 +295,11 @@ def rgame_crop(lay_: str, z: float, cx: float) -> tuple[int, int, int, int]:
     return e(x0), e(y0), e(cw), e(ch)
 
 
-def make_row(i: int, plat: str, n: int) -> dict:
-    rng = random.Random(f"{ID}-{i}")
+def make_row(i: int, plat: str, n: int, alt: int = 0) -> dict:
+    rng = random.Random(f"{ID}-{i}" if not alt else f"{ID}-{i}-a{alt}")
     R = reacts()
     M = moments()
-    r = R[(i * 7 + i // len(R)) % len(R)]
+    r = R[(i * 7 + i // len(R) + (alt // 2) * 3) % len(R)]     # alt 1 — другой момент, alt 2–3 — и другая реакция
     ok = [m for m in M if set(m["tags"]) & set(r["fits"])] or M
     m = ok[(i * 5 + i // 3 + rng.randrange(len(ok))) % len(ok)]
     st = streamers()[r["clip"]]
@@ -398,15 +398,22 @@ def build(v: dict, dest: Path) -> None:
     L_ = []                                            # (png, x, y, t0, t1)
 
     def add(kind, key, make, a, b):
-        fp, x, y = lay(kind, key, make)
+        try:
+            fp, x, y = lay(kind, key, make)
+        except RuntimeError:
+            if kind in ("gs", "ss"):                  # 29.12: субтитр крика шире рамки — без него, ролик не бракуем
+                return
+            raise
         L_.append((fp, x, y, a, b))
     add("promo", f"{promo_y}", lambda: promo_img(promo_y), 0, L + 1)
     hk = v["hook"].split("|")
     add("hook", f"{v['hook']}|{hook_y}", lambda: outlined(hk, 50, (255, 255, 255), hook_y + 25 * (len(hk) - 1)), 0,
         min(3.2, L - 1))
     for a, b, t in phrases(words("fixed"), v["g0"], v["g0"] + L, 0.0):
+        t = re.sub(r"(\w)\1{4,}", r"\1\1\1\1", t)
         add("gs", f"{t}|{gsub_y}", lambda t=t: outlined([t], 44, YEL, gsub_y, 4), a, b)
     for a, b, t in phrases(words(Path(st["file"]).stem), v["s0"], v["s0"] + v["s_len"], lead):
+        t = re.sub(r"(\w)\1{4,}", r"\1\1\1\1", t)
         add("ss", f"{t}|{ssub_y}", lambda t=t: outlined([t], 46, CYAN, ssub_y, 4), a, b)
     if v.get("sticker"):
         add("st", f"{v['sticker']}|{stick_y}", lambda: plate_img(v["sticker"], stick_y, RED, (255, 255, 255), 44),
@@ -541,9 +548,11 @@ def batch(jobs: int, reverse: bool) -> int:
             return
         dest.parent.mkdir(parents=True, exist_ok=True)
         err = ""
-        for _att in range(3):
+        for alt in (0, 0, 1, 2, 3):                   # 29.12: брак плана → запасной вариант той же строки
             try:
-                build(v, dest)
+                build(v if not alt else make_row(v["i"], v["plat"], v["n"], alt), dest)
+                if alt:
+                    print("запасной вариант", key, alt, flush=True)
                 break
             except Exception as e:  # noqa: BLE001
                 err = str(e)[-300:]

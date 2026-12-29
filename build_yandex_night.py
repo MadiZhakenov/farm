@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 import yandex_fast as Y  # noqa: E402
 from core.farm_node import HOST, local_dir  # noqa: E402
 
-PID = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in ("2637", "2636") else "2637"
+PID = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in ("2637", "2636", "2675") else "2637"
 WORK = ROOT / "output/_work" / PID
 JOBS = WORK / "jobs.json"
 CLAIM = WORK / "claims"
@@ -47,6 +47,14 @@ if PID == "2637":
     TITLE = "POST-2637 Яндекс 1 · обёртки реклам ES YA (комик) A / C / F, ×1.15, свой звук: голос + своя музыка · 3000 + 2000 + 500 (папки по 100)"
     import build_2601_yandex as B1
     CAP_F, CAP_M, F_TITLES = B1.CAP_F, B1.CAP_M, B1.F_TITLES
+elif PID == "2675":
+    # POST-2675 «Яндекс 2»: те же 9 реклам и обёртки, что 2636, но голос пересобран (Seed-VC, другие голоса) и
+    # «разделить по папкам, на каждое видео 1к» → папка на каждую рекламу по 1000
+    SPEED = 1.0
+    import build_2607_yandex as B7
+    PARTS = [(k, 1000) for k in B7.AD]
+    MICRO = 0
+    TITLE = "POST-2675 Яндекс 2 · 9 реклам Поиска / Алисы, новый голос (смена голоса) + своя музыка, обёртки A / C / F · 9 × 1000"
 else:
     SPEED = 1.0
     PARTS = [("2000a", 2000), ("2000b", 2000), ("ig", 50)]
@@ -60,12 +68,16 @@ def folder(part: str, k: int) -> str:
     """k — номер ролика в части (с 1)."""
     if PID == "2637":
         return f"2637_yandex_{part}_p{(k - 1) // MICRO + 1:02d}"
+    if PID == "2675":
+        return f"2675_yandex_{part}_1000"
     return {"2000a": "2636_yandex_2000_p1", "2000b": "2636_yandex_2000_p2", "ig": "2636_yandex_IG_50"}[part]
 
 
 def fname(part: str, k: int) -> str:
     if PID == "2637":
         return f"2637_yandex_{part}_{k:04d}.mp4"
+    if PID == "2675":
+        return f"2675_yandex_{part}_{k:04d}.mp4"
     return {"2000a": f"2636_yandex_2000_p1_{k:04d}.mp4", "2000b": f"2636_yandex_2000_p2_{k:04d}.mp4",
             "ig": f"2636_yandex_IG_50_{k:04d}.mp4"}[part]
 
@@ -101,6 +113,8 @@ def voc_path(ad: str) -> Path:
     p = Path(ad)
     if PID == "2636":
         return ROOT / "output/_work/2607/clean" / f"{p.stem}.voc2.wav"
+    if PID == "2675":                                  # Y2675_VOC=voc_tts — озвучка по тексту (способ 2)
+        return WORK / os.environ.get("Y2675_VOC", "voc") / f"{p.stem}.wav"
     return VOC / f"{p.parent.name}__{p.stem}.flac"
 
 
@@ -172,7 +186,7 @@ def plan(seed: int = int(PID)) -> None:
     i = 0
     for part, n in PARTS:
         for k in range(1, n + 1):
-            ad = ad_seq[i]
+            ad = ad_seq[i] if PID != "2675" else f"output/_work/2561/ads/{part}.mp4"
             seen = fmt_of.setdefault(ad, [])
             opts = [f for f in fmts if f not in seen[-2:]] or fmts
             fmt = min(opts, key=lambda f: (cnt[f], rnd.random()))
@@ -266,7 +280,8 @@ def one(j: dict, dest: Path) -> bool:
         want, th = Y.render_F(ad, tmp, wav, j["title"], tuple(j["bg"]), SPEED)
     wav.unlink(missing_ok=True)
     src = Y.src_marks(ad) if SPEED == 1 else None       # 2636: своё рекламы (повторы, чёрный конец) — не брак сборки
-    err = Y.check(tmp, want, th, lambda: base_bad(j["ad"]), SPEED, src=src, lead=48 if j["fmt"] == "A" else 0)
+    face = (Y.src_marks(Y.GEN / f"{j['face']}.mp4")[0], int(round(j["fs"] * Y.FPS))) if src and j["fmt"] == "A" else None
+    err = Y.check(tmp, want, th, lambda: base_bad(j["ad"]), SPEED, src=src, lead=48 if j["fmt"] == "A" else 0, face=face)
     if err:
         log(f"{j['name']} {j['fmt']} БРАК: {err} ({j['ad']})")
         tmp.unlink(missing_ok=True)
@@ -347,9 +362,15 @@ def worker(wid: str, nth: int, reverse: bool = False, ncpu: int = 0) -> int:
 def test(n: int) -> None:
     jobs = json.loads(JOBS.read_text(encoding="utf-8"))
     pick = []
+    if PID == "2675":                                  # по ролику на каждую рекламу, обёртки по кругу
+        for i, (part, _) in enumerate(PARTS):
+            f = "ACF"[i % 3]
+            pick.append(next(j for j in jobs if j["part"] == part and j["fmt"] == f))
     for f in ("A", "C", "F"):
+        if PID == "2675":
+            break
         pick += [j for j in jobs if j["fmt"] == f][:max(1, n // 3)]
-    qa = WORK / "qa"
+    qa = WORK / os.environ.get("Y2675_QA", "qa")
     qa.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(parents=True, exist_ok=True)
     from concurrent.futures import ThreadPoolExecutor

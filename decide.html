@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Решения</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+body{background:#0d1117;color:#e6edf3;font:15px system-ui,sans-serif;margin:0;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+html,body{overflow-x:hidden}
+.w{max-width:680px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.m{color:#8b949e;font-size:13px;line-height:1.45}a{color:#58a6ff}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+@media (max-width:600px){body{padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}h1{font-size:18px}}
+.sw{position:relative;margin-top:14px;border-radius:14px;overflow:hidden;touch-action:pan-y}
+.sw>.und{position:absolute;inset:1px;border-radius:13px;display:flex;align-items:center;padding:0 22px;font-size:17px;font-weight:600;color:#fff;opacity:0}
+.und.y{background:#238636;justify-content:flex-start}.und.n{background:#b62324;justify-content:flex-end}
+.c{position:relative;background:#161b22;border:1px solid #30363d;border-radius:14px;padding:14px;min-width:0;will-change:transform}
+.c.back{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.sw.out{transition:height .25s,margin .25s,opacity .2s;opacity:0}
+.k{display:flex;gap:8px;align-items:center;color:#8b949e;font-size:13px}.k b{color:#e6edf3;font-weight:600}.k .sp{flex:1}
+.k button{background:none;border:0;color:#8b949e;font-size:13px;padding:6px 0 6px 10px;cursor:pointer}
+.t{font-weight:600;font-size:17px;line-height:1.3;margin-top:5px;overflow-wrap:anywhere}.id{color:#79c0ff;margin-right:7px}
+.med{display:flex;gap:8px;overflow-x:auto;margin:12px -14px 0;padding:0 14px;touch-action:pan-x pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.med::-webkit-scrollbar{display:none}
+.med button{position:relative;flex:none;width:98px;aspect-ratio:9/16;border:0;padding:0;border-radius:9px;overflow:hidden;background:#000;cursor:pointer}
+.med button.im{aspect-ratio:3/4;width:118px}.med img{width:100%;height:100%;object-fit:cover;display:block}
+.med .pi{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;text-shadow:0 1px 8px #000}
+.say{margin-top:12px;line-height:1.5;font-size:15px;overflow-wrap:anywhere}.say p{margin:0 0 9px}.say p:last-child{margin:0}
+.say code,.full code{background:#0d1117;border-radius:4px;padding:1px 4px;font:13px ui-monospace,Consolas,monospace}
+.nt{margin-top:10px;color:#adbac7;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.nt.cut{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+details.d{margin-top:10px}details.d summary{cursor:pointer;color:#8b949e;font-size:13px;padding:4px 0}.full{font-size:14px;line-height:1.5;color:#c9d1d9;margin-top:6px;max-height:50vh;overflow:auto;overflow-wrap:anywhere}.full p{margin:0 0 9px}
+.b{display:flex;gap:8px;margin-top:14px}.b button{flex:1;min-height:48px;border-radius:11px;border:1px solid #30363d;background:#21262d;color:#e6edf3;font-size:16px;cursor:pointer;padding:6px 8px;min-width:0}
+.b button.yes{background:#238636;border-color:#2ea043;color:#fff;font-weight:600}.b button.no:hover{border-color:#f85149}.b button.tx{flex:0 0 52px}
+.b button.red{background:#da3633;border-color:#f85149;color:#fff;font-weight:600}.b button:disabled{opacity:.45;cursor:default}
+textarea,select{box-sizing:border-box;width:100%;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:10px;padding:11px 12px;font:16px system-ui,sans-serif;margin-top:12px}
+textarea{resize:none;min-height:76px;display:block}textarea:focus{outline:none;border-color:#58a6ff}
+.lk{display:inline-block;margin-top:12px;font-size:14px}
+.qq{margin-top:12px}.qq+.qq{border-top:1px solid #21262d;padding-top:12px}.qq .hd{color:#8b949e;font-size:13px;margin-bottom:3px}.qq .q{line-height:1.45;font-size:16px}
+.op{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;margin-top:8px;background:#0d1117;border:1px solid #30363d;border-radius:11px;color:#e6edf3;padding:12px;font:15px system-ui,sans-serif;cursor:pointer}
+.op i{flex:none;width:17px;height:17px;border:2px solid #6e7681;border-radius:50%;margin-top:1px;box-sizing:border-box}.op.mm i{border-radius:5px}
+.op.on{border-color:#58a6ff;background:#0f2440}.op.on i{border-color:#58a6ff;background:#58a6ff;box-shadow:inset 0 0 0 3px #0f2440}
+.op small{display:block;color:#8b949e;font-size:13px;margin-top:3px;line-height:1.4}.qq textarea{min-height:44px;margin-top:8px}
+.em{text-align:center;color:#8b949e;margin:64px 0 40px;line-height:1.5}.em b{display:block;color:#e6edf3;font-size:18px;font-weight:600;margin-bottom:6px}
+.sec{margin-top:26px}.sec>summary{cursor:pointer;color:#8b949e;font-size:14px;padding:6px 0}
+.ln{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #21262d;font-size:14px;line-height:1.4}.ln>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.ln button,.toast button{flex:none;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:9px;padding:9px 13px;font-size:14px;cursor:pointer}
+.er{color:#ff7b72}.gr{color:#56d364}
+#TS{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:center;padding:0 10px;z-index:50;pointer-events:none}
+.toast{pointer-events:auto;box-sizing:border-box;width:100%;max-width:560px;display:flex;gap:10px;align-items:center;background:#1c2330;border:1px solid #3d4757;border-radius:13px;padding:10px 10px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px;line-height:1.35;position:relative;overflow:hidden}
+.toast>div{flex:1;min-width:0;overflow-wrap:anywhere}.toast>i{position:absolute;left:0;bottom:0;height:3px;background:#58a6ff;width:100%;transform-origin:left}
+#PL{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;height:100vh;height:100dvh;touch-action:none}
+#PL[hidden]{display:none}.plt{display:flex;gap:10px;align-items:center;padding:max(10px,env(safe-area-inset-top)) 12px 8px;color:#c9d1d9;font-size:13px}.plt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plt button{background:#21262d;border:0;color:#fff;border-radius:9px;width:44px;height:40px;font-size:16px;cursor:pointer}
+.pls{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}.pls video,.pls img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.pls [hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.c.back,.sw.out{transition:none}}
+</style></head><body><div class="w">
+<header class="top"><h1>👉 Решения</h1><nav class="tabs"><a href="/decide" class="on"><i>👉</i><span>Решения</span></a><a href="/events"><i>🔔</i><span>События</span></a><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/checks"><i>🔎</i><span>Проверки</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends"><i>📈</i><span>Тренды</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=7"></script>
+<div class="m" id="HL">Здесь всё, что ждёт тебя из всех чатов. Вправо — да, влево — нет.</div>
+<div id="L"></div>
+<details class="sec" id="LT" hidden><summary></summary><div></div></details>
+<details class="sec" id="AC" hidden><summary></summary><div></div></details>
+</div><div id="TS"></div>
+<div id="PL" hidden><div class="plt"><span id="PT"></span><button id="PP" aria-label="предыдущий">‹</button><button id="PN" aria-label="следующий">›</button><button id="PX" aria-label="закрыть">✕</button></div>
+<div class="pls"><video id="PV" playsinline controls loop hidden></video><img id="PI" alt="" hidden></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};
+const btn=(c,x,f)=>{const b=el("button",c,x);b.type="button";b.onclick=f;return b};
+const pad=n=>String(n).padStart(2,"0"),hm=s=>{const d=new Date(s*1000),n=new Date();return (d.toDateString()===n.toDateString()?"":pad(d.getDate())+"."+pad(d.getMonth()+1)+" ")+pad(d.getHours())+":"+pad(d.getMinutes())};
+const ago=s=>{const m=Math.max(0,Math.round((Date.now()/1000-s)/60));return m<1?"только что":m<60?m+" мин назад":m<1440?Math.round(m/60)+" ч назад":Math.round(m/1440)+" дн назад"};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const inl=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
+  .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\[([^\]]+)\]\([^)]*\)/g,"$1");
+const md=s=>(s||"").split(/\n\s*\n/).map(p=>"<p>"+inl(p.trim()).replace(/\n/g,"<br>")+"</p>").join("");
+const KIND={test:"🧪 Тесты",ask:"❓ Вопрос",run:"🚀 Запуск",say:"💬 Чат ждёт ответа",card:"❓ Вопрос",fix:"🔎 Брак в сдаче"};
+let D=null,OPEN={},DRAFT={},PICK={},CHAT={},GONE={},drag=null,last="",poll=0;
+async function post(a,o){try{const r=await login(await fetch("/api/decide/"+a,{method:"POST",headers:{"Content-Type":"application/json","X-Farm":"1"},body:JSON.stringify(o)}));return await r.json()}
+  catch(e){return{ok:false,msg:"нет связи с ПК, ответ не ушёл"}}}
+
+// ---------- решение
+async function decide(c,v,x={}){
+  const w=document.querySelector(`[data-k="${CSS.escape(c.key)}"]`);GONE[c.key]=Date.now();
+  if(w){const cd=w.querySelector(".c");cd.classList.add("back");cd.style.transform=`translateX(${v==="no"?-110:110}%)`;
+    w.style.height=w.offsetHeight+"px";requestAnimationFrame(()=>{w.classList.add("out");w.style.height="0px";w.style.marginTop="0px"})}
+  if(navigator.vibrate)navigator.vibrate(12);
+  const r=await post("act",{key:c.key,v,chat:CHAT[c.key]||"",...x});
+  if(!r.ok){delete GONE[c.key];if(r.need_chat){OPEN[c.key]="chat"}else if(!r.gone)alert(r.msg||"не получилось")}
+  else{delete DRAFT[c.key];delete OPEN[c.key]}
+  await load(true)}
+
+// ---------- карточка
+function card(c){const w=el("div","sw"),x=el("div","c");w.dataset.k=c.key;const mode=OPEN[c.key]||"";
+  if(c.swipe&&!mode){w.append(el("div","und y","✓ "+c.yes),el("div","und n",c.no+" ✕"))}
+  const k=el("div","k");k.append(el("b",null,KIND[c.kind]||""),el("span",null,[c.chat_t,c.t?ago(c.t):""].filter(Boolean).join(" · ")),el("span","sp"),
+    btn("","убрать",async()=>{GONE[c.key]=Date.now();draw();await post("hide",{key:c.key});load(true)}));x.append(k);
+  if(c.kind!=="ask"&&(c.id||c.kind!=="say")){const t=el("div","t");if(c.id)t.append(el("span","id",c.id));if(c.kind!=="say")t.append(c.title);x.append(t)}
+  if((c.media||[]).length){const m=el("div","med");m.dataset.k=c.key;c.media.forEach((f,i)=>{const b=btn(f.v?"":"im","",()=>plOpen(c.media,i));const im=el("img");im.loading="lazy";im.src=f.th;im.alt=f.n;im.draggable=false;b.append(im);if(f.v)b.append(el("span","pi","▶"));m.append(b)});x.append(m)}
+  if(c.say){const s=el("div","say");s.innerHTML=md(c.say);x.append(s)}
+  if(c.bad){for(const b of c.bad.slice(0,6))x.append(el("div","nt",b))}
+  if(c.note){const n=el("div","nt cut",c.note);n.onclick=()=>n.classList.toggle("cut");x.append(n)}
+  if(c.full&&c.full.trim()!==(c.say||"").trim()){const d=el("details","d");d.append(el("summary",null,"Весь ответ чата"));const f=el("div","full");f.innerHTML=md(c.full);d.append(f);d.open=!!OPEN["full:"+c.key];d.ontoggle=()=>{OPEN["full:"+c.key]=d.open};x.append(d)}
+  if(c.kind==="ask")askForm(c,x);
+  else if(mode==="chat"){const s=el("select");s.append(new Option("В какой чат отправить?",""));for(const[i,n]of Object.entries(D.names||{}))s.append(new Option(n,i));
+    s.onchange=()=>{if(s.value){CHAT[c.key]=s.value;delete OPEN[c.key];draw(true)}};x.append(s)}
+  else if(mode){const ta=el("textarea");ta.placeholder=mode==="no"&&c.kind==="test"?"Что переделать?":mode==="no"?"Почему нет? Можно пустым":"Твой ответ чату";ta.value=DRAFT[c.key]||"";
+    ta.oninput=()=>{DRAFT[c.key]=ta.value;ta.style.height="auto";ta.style.height=Math.min(ta.scrollHeight+2,innerHeight*.4)+"px";go.disabled=mode==="text"&&!ta.value.trim()};
+    const b=el("div","b"),go=btn(mode==="no"?"red":"yes","Отправить",()=>decide(c,mode==="no"?"no":"text",{c:ta.value}));
+    go.disabled=mode==="text"&&!ta.value.trim();b.append(btn("","Назад",()=>{delete OPEN[c.key];draw(true)}),go);x.append(ta,b);setTimeout(()=>{if(OPEN["focus"]===c.key){ta.focus();delete OPEN["focus"]}},0)}
+  else{const b=el("div","b");
+    if(c.open)b.append(btn("yes","Ответить",()=>openText(c,"text")));
+    else b.append(btn("no",c.no,()=>say(c,"no")),btn("tx","💬",()=>openText(c,"text")),btn("yes",c.yes,()=>say(c,"yes")));
+    b.querySelectorAll(".tx").forEach(z=>z.setAttribute("aria-label","ответить своими словами"));x.append(b);
+    if(c.tid){const a=el("a","lk","Оценить каждый ролик");a.href="/tests#"+encodeURIComponent(c.tid);x.append(a)}}
+  w.append(x);if(c.swipe&&!mode)swipe(w,x,c);return w}
+function openText(c,m){OPEN[c.key]=m;OPEN.focus=c.key;draw(true)}
+function say(c,v){if(v==="no"&&(c.kind==="test"||c.kind==="card"))return openText(c,"no");decide(c,v)}
+
+function askForm(c,x){const a=c.ask,p=PICK[c.key]=PICK[c.key]||{sel:a.qs.map(()=>[]),own:a.qs.map(()=>"")};
+  const go=btn("yes","Ответить",()=>decide(c,"sel",{sel:p.sel,own:p.own})),upd=()=>{const l=a.qs.filter((q,i)=>!p.sel[i].length&&!p.own[i].trim()).length;go.disabled=!!l;go.textContent=!l?"Ответить":a.qs.length>1&&l<a.qs.length?"Осталось ответить: "+l:"Выбери вариант"};
+  a.qs.forEach((q,i)=>{const w=el("div","qq");if(q.h||a.qs.length>1)w.append(el("div","hd",(a.qs.length>1?`${i+1} из ${a.qs.length}. `:"")+(q.h||"")+(q.m?" (можно несколько)":"")));
+    const t=el("div","q");t.innerHTML=inl(q.q);w.append(t);const bs=[],ta=el("textarea");
+    const sync=()=>{bs.forEach((b,j)=>{const on=p.sel[i].includes(j);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});upd()};
+    q.o.forEach((o,j)=>{const b=btn("op"+(q.m?" mm":""),"",()=>{const on=p.sel[i].includes(j);if(q.m)p.sel[i]=on?p.sel[i].filter(z=>z!==j):[...p.sel[i],j].sort((m,n)=>m-n);else{p.sel[i]=on?[]:[j];p.own[i]="";ta.value=""}sync()});
+      const s=el("span",null,o.l);if(o.d)s.append(el("small",null,o.d));b.append(el("i"),s);bs.push(b);w.append(b)});
+    ta.rows=1;ta.placeholder=q.o.length?"или свой ответ":"твой ответ";ta.value=p.own[i];ta.oninput=()=>{p.own[i]=ta.value;if(!q.m&&ta.value.trim())p.sel[i]=[];sync()};
+    w.append(ta);x.append(w);sync()});
+  const b=el("div","b");b.append(go);x.append(b);upd()}
+
+// ---------- смахивание
+function swipe(w,x,c){let sx=0,sy=0,dx=0,on=false,id=null;const uy=w.querySelector(".und.y"),un=w.querySelector(".und.n");
+  const lim=()=>Math.min(130,w.offsetWidth*.34);
+  const put=()=>{x.style.transform=dx?`translateX(${dx}px)`:"";uy.style.opacity=dx>0?Math.min(1,.35+dx/lim()*.65):0;un.style.opacity=dx<0?Math.min(1,.35-dx/lim()*.65):0};
+  const end=ok=>{if(id==null)return;id=null;drag=null;x.classList.add("back");
+    if(on)setTimeout(()=>{w.dataset.sw=""},50);
+    if(ok&&on&&Math.abs(dx)>=lim()){const v=dx>0?"yes":"no";if(v==="no"&&(c.kind==="test"||c.kind==="card")){dx=0;put();openText(c,"no")}else decide(c,v)}else{dx=0;put()}on=false};
+  x.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("button,a,textarea,select,summary,.med,.full")||e.clientX<22||e.clientX>innerWidth-14)return;
+    if(e.pointerType==="mouse"&&e.target.closest(".say,.nt,.t"))return;id=e.pointerId;sx=e.clientX;sy=e.clientY;dx=0;on=false;drag=w;x.classList.remove("back")});
+  x.addEventListener("pointermove",e=>{if(e.pointerId!==id)return;const mx=e.clientX-sx,my=e.clientY-sy;
+    if(!on){if(Math.abs(my)>10&&Math.abs(my)>Math.abs(mx)){end(false);return}if(Math.abs(mx)<12)return;on=true;w.dataset.sw="1";try{x.setPointerCapture(id)}catch(_){}getSelection().removeAllRanges()}
+    dx=mx-Math.sign(mx)*12;put()});
+  x.addEventListener("pointerup",e=>{if(e.pointerId===id)end(true)});x.addEventListener("pointercancel",e=>{if(e.pointerId===id)end(false)})}
+
+// ---------- лента
+const typing=()=>{const a=document.activeElement;return a&&a.tagName==="TEXTAREA"&&a.closest("#L")};
+function draw(force){if(!D)return;if(!force&&(drag||typing()||!getSelection().isCollapsed)){return false}
+  const now=Date.now(),L=$("L"),sc={};document.querySelectorAll(".med").forEach(m=>{sc[m.dataset.k]=m.scrollLeft});
+  const cs=D.cards.filter(c=>!GONE[c.key]||now-GONE[c.key]>8000);L.innerHTML="";
+  for(const c of cs)L.append(card(c));
+  document.querySelectorAll(".med").forEach(m=>{m.scrollLeft=sc[m.dataset.k]||0});
+  if(!cs.length){const e=el("div","em");e.append(el("b",null,"Всё решено"),"Новое появится здесь само, как только какой-то чат будет ждать тебя.");L.append(e)}
+  $("HL").hidden=!cs.length;
+  const l=$("LT"),lt=D.later||[];l.hidden=!lt.length;l.firstChild.textContent=`Не сейчас: ${lt.length}`;const lb=l.lastChild;lb.innerHTML="";
+  for(const c of lt){const r=el("div","ln"),t=el("div");t.append(el("span","id",c.id||""),c.title,el("div","m",c.why||""));r.append(t);
+    if(c.hidden)r.append(btn("","Вернуть",async()=>{await post("hide",{key:c.key,on:false});delete GONE[c.key];load(true)}));lb.append(r)}
+  return true}
+function what(a){return[a.pid,a.kind==="ask"||a.kind==="say"?"":a.title].filter(Boolean).join(" ")}
+function acts(){const T=$("TS"),A=$("AC"),now=Date.now()/1000,as=(D&&D.acts)||[];T.innerHTML="";
+  for(const a of as.filter(a=>a.state!=="ok"&&(a.state!=="err"||now-a.t<3600)).slice(0,3).reverse()){const t=el("div","toast"),x=el("div");
+    x.append(el("b",null,`«${(a.label||"").slice(0,70)}»`),` ${what(a)}`.slice(0,70));const s=el("div",a.state==="err"?"er":"m");x.append(s);t.append(x);
+    if(a.state==="undo"){const left=Math.max(0,Math.min(D.undo,a.due-now));s.textContent=a.chat_t?"уйдёт в "+a.chat_t:"сохраняю";const i=el("i");t.append(i);
+      if(i.animate)i.animate([{transform:`scaleX(${left/D.undo})`},{transform:"scaleX(0)"}],{duration:left*1000,fill:"forwards"});t.append(btn("","Отменить",()=>undo(a)))}
+    else if(a.state==="wait"){s.textContent=a.idle?"за ПК работают, отправлю через минуту простоя":"отправляю в "+a.chat_t;t.append(btn("","Отменить",()=>undo(a)),btn("","Сейчас",async()=>{const r=await post("force",{id:a.id});if(!r.ok)alert(r.msg)}))}
+    else if(a.state==="sending")s.textContent="печатаю в "+a.chat_t;
+    else if(a.state==="queued")s.textContent="дошло: "+a.chat_t+" прочитает, когда закончит текущий ответ";
+    else{s.textContent="не ушло: "+(a.err||"");t.append(btn("","Ещё раз",async()=>{const r=await post("retry",{id:a.id});if(!r.ok)alert(r.msg);load(true)}))}
+    T.append(t)}
+  const ok=as.filter(a=>a.state==="ok");A.hidden=!ok.length;A.firstChild.textContent=`Решено: ${ok.length}`;const b=A.lastChild;b.innerHTML="";
+  for(const a of ok){const r=el("div","ln"),x=el("div");x.append(el("b",null,a.label||""),a.c&&a.c!==a.label?`: ${a.c.slice(0,160)}`:"",el("div","m",[what(a),a.chat_t].filter(Boolean).join(" · ")));r.append(x,el("span","m","✓ "+hm(a.done||a.t)));b.append(r)}}
+async function undo(a){const r=await post("undo",{id:a.id});if(!r.ok)alert(r.msg);delete GONE[a.key];load(true)}
+let pend=false;
+async function load(force){clearTimeout(poll);try{const t=await (login(await fetch("/api/decide",{cache:"no-cache"}))).text();
+    if(t!==last||force||pend){const d=JSON.parse(t),ch=!D||force||pend||JSON.stringify([d.cards,d.later])!==JSON.stringify([D.cards,D.later]);last=t;D=d;if(ch)pend=draw(!!force&&!typing())===false;acts()}}catch(e){}
+  const live=((D&&D.acts)||[]).some(a=>["undo","wait","sending","queued"].includes(a.state));poll=setTimeout(tick,live?900:3500)}
+const tick=()=>document.hidden?poll=setTimeout(tick,3000):load();
+load();document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});addEventListener("focus",()=>load());addEventListener("online",()=>load());
+addEventListener("dash",e=>{if(/^\/api\/decide$/.test(e.detail))load()});
+
+// ---------- просмотр
+const PL={l:[],i:0};
+function plShow(){const f=PL.l[PL.i],v=$("PV"),im=$("PI");$("PT").textContent=`${PL.i+1} из ${PL.l.length} · ${f.n}`;v.hidden=!f.v;im.hidden=!!f.v;
+  if(f.v){v.src=f.src;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}else{v.pause();v.removeAttribute("src");im.src=f.src}
+  $("PP").disabled=!PL.i;$("PN").disabled=PL.i===PL.l.length-1}
+function plOpen(l,i){PL.l=l;PL.i=i;$("PL").hidden=false;document.body.style.overflow="hidden";history.pushState({pl:1},"");plShow()}
+function plGo(d){const j=PL.i+d;if(j>=0&&j<PL.l.length){PL.i=j;plShow()}}
+function plClose(pop){if($("PL").hidden)return;const v=$("PV");v.pause();v.removeAttribute("src");v.load();$("PL").hidden=true;document.body.style.overflow="";if(!pop)history.back()}
+$("PP").onclick=()=>plGo(-1);$("PN").onclick=()=>plGo(1);$("PX").onclick=()=>plClose();addEventListener("popstate",()=>plClose(true));
+addEventListener("keydown",e=>{if($("PL").hidden)return;if(e.key==="Escape")plClose();if(e.key==="ArrowRight")plGo(1);if(e.key==="ArrowLeft")plGo(-1)});
+let px=null,py=0;$("PL").addEventListener("touchstart",e=>{px=e.touches.length===1&&e.touches[0].clientY<innerHeight*.82?e.touches[0].clientX:null;py=e.touches[0].clientY},{passive:true});
+$("PL").addEventListener("touchend",e=>{if(px==null)return;const d=e.changedTouches[0].clientX-px,h=e.changedTouches[0].clientY-py;px=null;if(Math.abs(d)>60&&Math.abs(d)>Math.abs(h))plGo(d<0?1:-1);else if(h>110)plClose()},{passive:true});
+</script></body></html>

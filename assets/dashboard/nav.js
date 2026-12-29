@@ -53,6 +53,28 @@ body .hb nav a span{white-space:nowrap;overflow:visible;max-width:none}`;
   document.addEventListener("click", (e) => { if (!hb.contains(e.target)) set(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
   addEventListener("pageshow", () => set(false));
+
+  // Сколько решений ждёт юзера (29.12): число на кнопке ☰ и у вкладки «Решения», видно с любой страницы.
+  const link = nav.querySelector('a[href="/decide"]');
+  if (link) {
+    const mk = (css) => { const x = document.createElement("em"); x.hidden = true; x.style.cssText =
+      "font:600 12px/18px system-ui,sans-serif;min-width:18px;height:18px;box-sizing:border-box;padding:0 5px;border-radius:9px;background:#da3633;color:#fff;text-align:center;" + css; return x; };
+    const n1 = mk("margin-left:auto"), n2 = mk("position:absolute;right:-6px;top:-6px;pointer-events:none");
+    link.append(n1);
+    hb.append(n2);
+    const show = async () => {
+      if (document.hidden) return;
+      try {
+        const n = (await (await fetch("/api/decide/count", { cache: "no-cache" })).json()).n || 0;
+        for (const x of [n1, n2]) { x.textContent = n; x.hidden = !n; }
+        if (navigator.setAppBadge && matchMedia("(display-mode: standalone)").matches)      // число на иконке телефона
+          (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+      } catch (e) {}
+    };
+    show();
+    setInterval(show, 30000);
+    addEventListener("dash", (e) => { if (e.detail === "/api/decide/count") show(); });
+  }
 })();
 
 // Толчки «данные изменились» (21.12): передний процесс дашборда шлёт /api/events — страница берёт свежее сразу,
@@ -126,6 +148,16 @@ body .hb nav a span{white-space:nowrap;overflow:visible;max-width:none}`;
     })).catch(() => {});
     return Promise.resolve(new Response(cached, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } }));
   };
+  // Нажали на уведомление, а сайт уже открыт — переходим на нужную вкладку (sw.js)
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
+    const go = e.data && e.data.go;
+    if (!go) return;
+    const u = new URL(go, location.href);
+    if (u.origin !== location.origin || u.href === location.href) return;
+    const same = u.pathname + u.search === location.pathname + location.search;
+    location.href = u.href;
+    if (same) location.reload();
+  });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"
       || location.hostname === "127.0.0.1")) navigator.serviceWorker.register("/sw.js").catch(() => {});
 })();

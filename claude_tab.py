@@ -315,8 +315,35 @@ def _sender(cid: str) -> None:
     log(f"{c['title'] if c else cid}: ушло в приложение — {r.get('ok')} {r.get('msg') or ''} | {j['q'][:80]}")
     if r.get("ok"):
         JOBS.pop(cid, None)                                   # дальше вопрос виден в самой истории чата
+    elif r.get("queued"):
+        j.update(state="queued", tq=time.time())
+        _follow(cid, j)
     else:
         j.update(state="error", err=r.get("msg"))
+
+
+def _follow(cid: str, j: dict) -> None:
+    """Вопрос ждёт в очереди приложения, пока чат закончит ответ: дошёл — убираем, чат свободен 30 с, а его нет — ошибка."""
+    free = 0.0
+    while JOBS.get(cid) is j:                                 # заменён новым вопросом — следить больше незачем
+        c = _chat(cid)
+        try:
+            tu = turns(c) if c else []
+        except OSError:
+            tu = []
+        if c and _landed(c, j["q"], j["t"] - 5, tu):
+            if JOBS.get(cid) is j:
+                JOBS.pop(cid, None)
+            return
+        if tu and tu[-1].get("done"):
+            free = free or time.time()
+            if time.time() - free > 30:
+                log(f"{c['title']}: чат освободился, а вопроса из очереди нет | {j['q'][:80]}")
+                j.update(state="error", err="чат освободился, а вопрос в нём не появился — проверьте поле ввода в приложении")
+                return
+        else:
+            free = 0.0
+        time.sleep(2)
 
 
 def ask(cid: str, q: str, again: bool = False, aid: str = "") -> dict:
@@ -353,6 +380,8 @@ def cancel(cid: str) -> dict:
     j = JOBS.get(cid)
     if not j or j.get("state") == "sending":
         return {"ok": False, "msg": "уже отправляется"}
+    if j.get("state") == "queued":
+        return {"ok": False, "msg": "уже в очереди чата в приложении — убрать можно только там"}
     if j.get("state") == "error":
         JOBS.pop(cid, None)
     j["cancel"] = True
@@ -366,8 +395,8 @@ def thread(cid: str) -> dict:
         return {"turns": [], "job": None}
     j = JOBS.get(cid)
     tu = turns(c)                                             # один снимок истории и для проверки, и для ответа: иначе вопрос,
-    if j and j.get("state") in ("sending", "error") and _landed(c, j["q"], j["t"] - 5, tu):   # дошедший между ними, — дважды
-        if j.get("state") == "error":                       # «не ушло», а он в чате — значит дошёл
+    if j and j.get("state") in ("sending", "error", "queued") and _landed(c, j["q"], j["t"] - 5, tu):   # дошедший между ними, — дважды
+        if j.get("state") in ("error", "queued"):           # «не ушло», а он в чате — значит дошёл
             JOBS.pop(cid, None)
         j = None                                              # в переписке он уже есть — второй пузырь не рисуем
     return {"turns": tu, "job": {k: j[k] for k in ("state", "q", "t", "err", "aid") if k in j} if j else None,

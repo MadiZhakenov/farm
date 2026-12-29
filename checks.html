@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Проверки</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+body{background:#0d1117;color:#e6edf3;font:14px system-ui,sans-serif;margin:0;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+html,body{overflow-x:hidden}
+.w{max-width:860px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.m{color:#8b949e;font-size:13px;line-height:1.45}a{color:#58a6ff}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+@media (max-width:600px){body{padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}h1{font-size:18px}}
+.c{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px 14px;margin-top:10px;min-width:0}
+.c.bad{border-color:#da3633}.c.run{border-color:#1f6feb}
+.hd{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.t{font-weight:600;font-size:15px;overflow-wrap:anywhere;min-width:0}
+.st{flex:none;border-radius:10px;padding:2px 9px;font-size:12px;white-space:nowrap}
+.ok{background:#12361f;color:#56d364}.warn{background:#3b2a10;color:#e3b341}.badge-bad{background:#3c1618;color:#ff7b72}.wait{background:#1f2a37;color:#79c0ff}
+.fo{margin-top:9px;padding-top:9px;border-top:1px solid #21262d;line-height:1.45}
+.fo b{font-weight:600;overflow-wrap:anywhere}.fo div{color:#8b949e;font-size:13px}
+.x{margin-top:7px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}.x.e{color:#ff7b72}.x.n{color:#e3b341}.x.g{color:#56d364}
+.bar{height:6px;border-radius:3px;background:#21262d;margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:#1f6feb;transition:width .4s}
+.day{margin:22px 0 2px;color:#8b949e;font-size:13px}
+.em{color:#8b949e;margin:36px 0;text-align:center;line-height:1.5}
+</style></head><body><div class="w">
+<header class="top"><h1>🔎 Проверки</h1><nav class="tabs"><a href="/decide"><i>👉</i><span>Решения</span></a><a href="/events"><i>🔔</i><span>События</span></a><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/checks" class="on"><i>🔎</i><span>Проверки</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends"><i>📈</i><span>Тренды</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=7"></script>
+<div class="m">Журнал: что Клод сам проверил перед сдачей. От тебя здесь ничего не нужно. Пока проверка идёт, альбом в Телеграм и «готово» в ClickUp ждут; испорченные копии на NAS он перекладывает сам.</div>
+<div id="L"></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};
+if(location.port!=="8767"&&$("out"))$("out").hidden=false;
+const pad=n=>String(n).padStart(2,"0"),hm=s=>{const d=new Date(s*1000);return pad(d.getHours())+":"+pad(d.getMinutes())};
+function day(s){const d=new Date(s*1000),n=new Date(),y=new Date(n);y.setDate(n.getDate()-1);
+  return d.toDateString()===n.toDateString()?"Сегодня":d.toDateString()===y.toDateString()?"Вчера":pad(d.getDate())+"."+pad(d.getMonth()+1)}
+const sec=s=>s>=90?Math.round(s/60)+" мин":Math.max(1,Math.round(s))+" с";
+const num=n=>Number(n).toLocaleString("ru-RU");
+const pl=(n,a,b,c)=>{const x=n%100,y=n%10;return x>10&&x<20?c:y===1?a:y>1&&y<5?b:c};
+const ST={ok:["ok","✅ чисто"],warn:["warn","✅ сдано, есть замечания"],bad:["badge-bad","❌ брак"],run:["wait","проверяю"],pre:["wait","проверено на ПК, жду NAS"],
+  crash:["warn","сорвалась, повторю"],fail:["warn","не проверено"]};
+function card(r){const c=el("div","c"+(r.state==="bad"&&!r.pass?" bad":r.state==="run"?" run":"")),h=el("div","hd");
+  h.append(el("div","t",r.title||r.dir));const s=ST[r.state]||["wait",r.state];
+  h.append(el("span","st "+s[0],r.state==="bad"&&r.pass?"❌ брак, отдано по твоему решению":s[1]));c.append(h);
+  if(r.state==="run"){c.append(el("div","x",r.step||"начинаю"));const b=el("div","bar"),i=el("i");i.style.width=(r.total?Math.round(100*r.done/r.total):2)+"%";b.append(i);c.append(b)}
+  else if(r.t1)c.append(el("div","m",`${hm(r.t1)} · проверка заняла ${sec(r.t1-r.t0)}`+(r.by==="чат"?" · запустил чат":"")));
+  for(const f of r.folders||[]){const d=el("div","fo"),i=f.info||{};d.append(el("b",null,f.name));
+    const a=[];
+    if(i.vid)a.push(`Открылись ${num(i.vid)} ${pl(i.vid,"ролик","ролика","роликов")}: ${i.size||"?"}, ${i.fps||"?"} к/с, `+(i.snd===i.vid?"звук есть у всех":i.snd?`звук у ${i.snd}`:"без звука")+(i.dur?`, длина ${i.dur[0]}–${i.dur[2]} с`:""));
+    if(i.img)a.push(`Открылись ${num(i.img)} ${pl(i.img,"слайд","слайда","слайдов")}: ${i.isize||"?"}`);
+    if(f.nas!=null){const pc=f.nas-(f.nopc||0);
+      if(pc)a.push(`На NAS ${num(f.nas)}, с ПК сверено байт в байт: ${num(Math.min(pc,Math.max(0,f.same)))}`+(f.gb?` · ${String(f.gb).replace(".",",")} ГБ за ${sec(f.nsec||0)}`:""));
+      if(f.nopc)a.push(`${num(f.nopc)} без копии на ПК, проверил только целостность самих файлов`)}
+    for(const x of a)d.append(el("div",null,x));
+    if(f.fixed)d.append(el("div","x g",`Копии на NAS были испорчены, переложил сам: ${num(f.fixed)}`));
+    for(const x of f.bad||[])d.append(el("div","x e",x));for(const x of f.note||[])d.append(el("div","x n",x));c.append(d)}
+  if(!(r.folders||[]).length)for(const x of r.note||[])c.append(el("div","x n",x));
+  return c}
+let last="";
+async function load(){const t=await (login(await fetch("/api/checks",{cache:"no-cache"}))).text();if(t===last)return;last=t;
+  const d=JSON.parse(t),L=$("L");L.innerHTML="";let dd="";
+  for(const r of d.checks||[]){const x=day(r.t1||r.t0||0);if(x!==dd){L.append(el("div","day",x));dd=x}L.append(card(r))}
+  if(!(d.checks||[]).length)L.append(el("div","em","Пока пусто. Первая запись появится, когда сдадут следующий проект."))}
+const go=()=>{if(!document.hidden&&getSelection().isCollapsed)load().catch(()=>{})};
+go();setInterval(go,4000);document.addEventListener("visibilitychange",go);addEventListener("focus",go);
+addEventListener("dash",e=>{if(/^\/api\/checks/.test(e.detail))go()});
+</script></body></html>

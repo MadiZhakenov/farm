@@ -32,9 +32,10 @@ from pathlib import Path
 
 import psutil
 
-WORKER = ("127.0.0.1", 8769)
+WORKER = ["127.0.0.1", 8769]       # порт меняется на запасной, если прежний рабочий застрял мёртвым (29.12)
+SPARE = (8769, 8770, 8771, 8772)
 WATCH = 600                       # вкладку открывали за последние 10 мин — держим её данные свежими
-EVERY = [("/api/claude/thread", 1.0), ("/api/status", 1.5), ("/api/tests/one", 3.0), ("/api/tests", 2.0),
+EVERY = [("/api/log", 2.0), ("/api/push", 10.0), ("/api/decide/count", 5.0), ("/api/decide", 1.5), ("/api/checks", 2.0), ("/api/claude/thread", 1.0), ("/api/status", 1.5), ("/api/tests/one", 3.0), ("/api/tests", 2.0),
          ("/api/queue", 2.0), ("/api/delivered", 3.0), ("/api/claude/chats", 4.0), ("/api/projects/one", 15.0),
          ("/api/projects", 10.0), ("/api/tasks/one", 30.0), ("/api/tasks", 10.0), ("/api/examples", 60.0),
          ("/api/trends", 30.0)]
@@ -224,7 +225,7 @@ def keeper() -> None:
     """Рабочий жив? Нет — поднять. Кэш на диск раз в минуту (после перезапуска вкладки открываются сразу)."""
     last_save = 0.0
     while True:
-        if not _worker_alive():
+        if _worker_stuck() or not _worker_alive():
             _start_worker()
         if STATE["dirty"] and time.time() - last_save > 60:
             save_cache()
@@ -232,10 +233,45 @@ def keeper() -> None:
         time.sleep(5)
 
 
+def _dead_owner(port: int) -> bool:
+    """Порт держит процесс, который уже завершён, но не отпущен Windows: поток ждёт ответа NAS (29.12, рабочего сняли, а
+    порт 8769 и замок остались за ним — сайт час бы отдавал старое). Живого рабочего так не определить: два рядом нельзя."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    try:
+        pid = next((c.pid for c in psutil.net_connections("tcp4") if c.status == psutil.CONN_LISTEN and c.laddr.port == port), None)
+    except (OSError, psutil.Error):
+        return False
+    if not pid:
+        return False
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    h = k.OpenProcess(0x1000, False, pid)                  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    code = ctypes.c_ulong(259)
+    ok = k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+    k.CloseHandle(ctypes.c_void_p(h))
+    return bool(ok) and code.value != 259                  # 259 — ещё работает
+
+
+def _worker_stuck() -> bool:
+    """Нынешний порт застрял за мёртвым рабочим → перейти на первый свободный запасной."""
+    if not _dead_owner(WORKER[1]):
+        return False
+    for p in SPARE:
+        if p != WORKER[1] and not _dead_owner(p):
+            print(f"рабочий на {WORKER[1]} застрял мёртвым — порт {p}", flush=True)
+            WORKER[1] = p
+            return True
+    return False
+
+
 def _worker_alive() -> bool:
     import socket
     try:
-        socket.create_connection(WORKER, timeout=3).close()
+        socket.create_connection(tuple(WORKER), timeout=3).close()
         return True
     except OSError:
         return False
@@ -246,7 +282,7 @@ def _start_worker() -> None:
     if not py.exists():
         py = Path(sys.executable)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    subprocess.Popen([str(py), "-X", "utf8", "progress_server.py", "--worker"], cwd=S.ROOT, creationflags=flags,
+    subprocess.Popen([str(py), "-X", "utf8", "progress_server.py", "--worker", "--port", str(WORKER[1])], cwd=S.ROOT, creationflags=flags,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
     STATE["restarts"] += 1
     for _ in range(60):

@@ -31,8 +31,11 @@ from pathlib import Path
 
 import psutil
 
+import check_tab
 import claude_tab
 import clickup_api
+import decide_tab
+import events_tab
 import projects_tab
 import tasks_tab
 import tests_tab
@@ -236,12 +239,15 @@ def units(folder: Path, files: list[tuple[Path, float]]) -> dict:
         return dict(kind="карусели", done=full, per=per, files=len(imgs))
     toks = [re.findall(r"\d+", p.stem) for p, _ in imgs]
     n = min(len(t) for t in toks)
-    per = 1
+    per, done = 1, float(len(imgs))
     if n:
-        distinct = sorted(len({t[k] for t in toks}) for k in range(n))
-        small = [x for x in distinct if 1 < x <= 12]
+        cnt = [len({t[k] for t in toks}) for k in range(n)]
+        small = sorted(x for x in cnt if 1 < x <= 12)
         per = small[0] if small and len(imgs) > 12 else 1
-    return dict(kind="карусели" if per > 1 else "картинки", done=round(len(imgs) / per, 1), per=per, files=len(imgs))
+        if per > 1:                                          # карусели по номеру (5–6 слайдов, 2677), не слайды / макс.
+            i = cnt.index(per)
+            done = float(len({tuple(t[:i] + t[i + 1:n]) for t in toks}))
+    return dict(kind="карусели" if per > 1 else "картинки", done=done, per=per, files=len(imgs))
 
 
 def recent_dirs() -> list[Path]:
@@ -580,7 +586,7 @@ def queue_list() -> dict:
         alias = {new: old for old, new in it.get("pre_rename", [])}   # …_50_p2 ещё не переименована в …_200_p2 — считаем её
         done = sum(min(n, cnt(d) or cnt(alias.get(d, d))) for d, n in fs)
         st = it.get("status", "ждёт")
-        if st == "идёт" and not run:
+        if st == "идёт" and not run and not it.get("chat"):   # chat — делает чат сам, без кнопки «Запуск»
             st = "остановлена"
         items.append(dict(id=it["id"], title=it["title"], detail=it.get("detail", ""), left=it.get("left", ""),
                           blocked=it.get("blocked", ""), need=bool(it.get("need")), skip=bool(it.get("skip")), status=st, done=done,
@@ -680,10 +686,15 @@ def nas_count(path: str) -> dict:
             continue
         toks = [re.findall(r"\d+", os.path.splitext(n)[0]) for n in names]
         k = min(len(t) for t in toks)
-        small = sorted(x for x in (len({t[i] for t in toks}) for i in range(k)) if 1 < x <= 12)
+        cnt = [len({t[i] for t in toks}) for i in range(k)]
+        small = sorted(x for x in cnt if 1 < x <= 12)
         per = small[0] if small else 1
         multi |= per > 1
-        done += len(names) / per
+        if per > 1:                                          # карусели = разные номера без номера слайда, а не слайды / макс.
+            i = cnt.index(per)                               # (2677: 5–6 слайдов, 5668 / 6 = 945 вместо 1000)
+            done += len({tuple(t[:i] + t[i + 1:k]) for t in toks})
+        else:
+            done += len(names)
     n = sum(len(v) for v in imgs.values())
     return dict(kind=("карусели" if multi else "картинки") if n else "—", done=round(done), files=n, bad=bad, part=part, new=new)
 
@@ -814,6 +825,23 @@ def _dlv_scan_once() -> None:
     _dlv_save()
 
 
+def dlv_publish() -> None:
+    d = delivered(watch=False)
+    DLV["ps"] = d["projects"]
+    DLV["json"] = (time.time(), json.dumps(d, ensure_ascii=False).encode("utf-8"))
+
+
+def check_loop() -> None:
+    """Автопроверка сданного (юзер 29.12): проект появился во «Сдано» → проверка сама, в отдельном процессе (check_tab.py)."""
+    while True:
+        time.sleep(4)
+        try:
+            if DLV.get("pass_done") and DLV.get("ps") is not None and check_tab.loop_once(DLV["ps"]):
+                dlv_publish()                              # закончилась — «Сдано», Телеграм и ClickUp не ждут круга NAS
+        except Exception as ex:  # noqa: BLE001
+            DLV["check_err"] = f"{type(ex).__name__}: {ex}"[:200]
+
+
 def delivered_loop() -> None:
     try:
         DLV["nas"] = json.loads(DLV_CACHE.read_text(encoding="utf-8")).get("nas", {})
@@ -825,7 +853,7 @@ def delivered_loop() -> None:
         except Exception as ex:                         # pythonw: печатать некуда — показываем на странице
             DLV["err"] = str(ex)[:200]
         try:                                              # готовый ответ для /api/delivered: страница не ждёт расчёта (21.12)
-            DLV["json"] = (time.time(), json.dumps(delivered(watch=False), ensure_ascii=False).encode("utf-8"))
+            dlv_publish()
         except Exception as ex:  # noqa: BLE001
             DLV["err"] = str(ex)[:200]
         t0 = time.time()                                  # вкладку «Сдано» смотрят — NAS проверяется каждые 10 с, иначе раз в 30 с
@@ -869,7 +897,24 @@ def _dlv_folder(path: str, c: dict | None, now: float, extra: bool = False, rep_
     return dict(f, state=st)
 
 
-DLV_ORDER = ["missing", "bad", "short", "less", "writing", "building", "count", "nodrive", "gone", "taken", "ok"]    # состояние проекта — худшее из его папок
+def _dlv_chunks(fs: list[dict]) -> None:
+    """Число в имени — на всю раскладку, а не на кусок: 2637_yandex_3000_p01…p30 по 100 = 3000 (юзер 29.12, «микро папки»).
+    Куски одной раскладки вместе дают ровно это число → цель каждого — его доля, «не хватает» снимаем."""
+    g: dict[str, list[dict]] = {}
+    for f in fs:
+        if re.search(r"_p\d+$", f["name"]) and f.get("target"):
+            g.setdefault(re.sub(r"_p\d+$", "", f["name"]).lower(), []).append(f)
+    for v in g.values():
+        tgt = v[0]["target"]
+        if len(v) < 2 or sum(f.get("peak") or 0 for f in v) != tgt or any((f.get("peak") or 0) >= tgt for f in v):
+            continue
+        for f in v:
+            f["target"] = f["peak"]
+            if f["state"] in ("short", "less"):
+                f["state"] = "ok"
+
+
+DLV_ORDER = ["missing", "bad", "checkbad", "short", "less", "writing", "building", "check", "count", "nodrive", "gone", "taken", "ok"]    # состояние проекта — худшее из его папок
 
 
 def delivered(watch: bool = True) -> dict:
@@ -888,6 +933,7 @@ def delivered(watch: bool = True) -> dict:
             if IG_DIR.search(f["name"]) and not f["drive"] and r["at"] >= DRIVE_RULE_T and f["state"] == "ok":
                 f["state"] = "nodrive"
             fs.append(f)
+        _dlv_chunks(fs)
         p = dict(r, folders=fs)
         p.pop("media", None)                              # файлы примеров — по кнопке (/api/examples), список легче
         projects.append(p)
@@ -907,7 +953,9 @@ def delivered(watch: bool = True) -> dict:
             others.setdefault(m.group(1) if m else re.sub(r"_\d+(_p\d+)?$", "", name), []).append(f)
     for p in projects:
         sts = [f["state"] for f in p["folders"]]
-        p["state"] = min(sts, key=DLV_ORDER.index) if sts else "none"
+        p["state"] = p["raw"] = min(sts, key=DLV_ORDER.index) if sts else "none"
+        if p["state"] == "ok":                             # на NAS всё по числам → отдаём только после автопроверки (29.12)
+            p["state"] = check_tab.gate(p)
     oth = [dict(id=g, folders=sorted(v, key=lambda f: f["name"]), at=max(f.get("mt", 0) for f in v)) for g, v in others.items()]
     oth.sort(key=lambda o: -o["at"])
     return dict(now=now, projects=projects, others=oth, counted=sum(1 for c in nas.values() if c.get("exists")),
@@ -917,7 +965,7 @@ def delivered(watch: bool = True) -> dict:
 # ---- Телеграм-бот (юзер 19.12): проект сдан целиком (во вкладке «Сдано» — ok) → одно сообщение: альбом примеров
 # и подпись.txt. Шлёт tg_notify.py; что отправлено — output/_work/tg_sent.json.
 TG_FAIL: dict[str, tuple[int, float]] = {}
-TG_INIT_SKIP = {"writing", "count"}                       # при первом запуске старые сдачи не шлём, только идущие
+TG_INIT_SKIP = {"writing", "count", "check"}                       # при первом запуске старые сдачи не шлём, только идущие
 
 
 def _ex_settled(d: str, quiet: float = 60) -> bool:
@@ -1461,6 +1509,16 @@ def test_one(tid: str) -> dict:
                 job={"state": job.get("state"), "err": job.get("err")} if job else None)
 
 
+def decide_post(act: str, req: dict) -> dict:
+    k, i = str(req.get("key") or ""), str(req.get("id") or "")
+    if act == "act":
+        return decide_tab.act(k, str(req.get("v") or ""), str(req.get("c") or ""), req.get("sel"), req.get("own"), str(req.get("chat") or ""))
+    if act == "hide":
+        return decide_tab.hide(k, req.get("on") is not False)
+    f = {"undo": decide_tab.undo, "force": decide_tab.force, "retry": decide_tab.retry}.get(act)
+    return f(i) if f else {"ok": False, "msg": "?"}
+
+
 def test_send(tid: str, cid: str) -> dict:
     c = next((c for c in claude_tab.chats() if c["id"] == cid), None)
     if not c:
@@ -1590,7 +1648,7 @@ class H(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        if self.path.startswith(("/api/claude/", "/api/tests/")):
+        if self.path.startswith(("/api/claude/", "/api/tests/", "/api/decide/", "/api/push/")):
             # чужой сайт в браузере не пошлёт свой заголовок без разрешения сервера → вопрос в Claude только со своей страницы
             o = self.headers.get("Origin")
             if self.headers.get("X-Farm") != "1" or (o and urllib.parse.urlsplit(o).netloc not in
@@ -1618,6 +1676,10 @@ class H(BaseHTTPRequestHandler):
             cid = str(req.get("c") or "")
             if not area:
                 pass
+            elif area == "decide":                         # вкладка «👉 Решения» (decide_tab.py)
+                res = decide_post(act, req)
+            elif area == "push":                           # уведомления на телефон (events_tab.py, webpush.py)
+                res = events_tab.post(act, req)
             elif area == "tests":
                 tid = str(req.get("id") or "")
                 res = (tests_tab.mark(tid, str(req.get("key") or ""), req.get("v"), req.get("c")) if act == "mark"
@@ -1736,6 +1798,35 @@ class H(BaseHTTPRequestHandler):
             c = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("c", [""])[0]
             body = json.dumps(thread_with_att(c), ensure_ascii=False).encode("utf-8")
             ctype = "application/json; charset=utf-8"
+        elif self.path.startswith("/api/log"):            # вкладка «🔔 События»: журнал всего, что произошло (events_tab.py)
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                before = float(qs.get("before", ["0"])[0])
+            except ValueError:
+                before = 0.0
+            body = json.dumps(events_tab.data(qs.get("k", [""])[0], qs.get("q", [""])[0][:200], before), ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif self.path.startswith("/api/push"):
+            body = json.dumps(events_tab.push_info(), ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif self.path.startswith("/events") or self.path.startswith("/api/page/events"):
+            body = (ROOT / "events.html").read_bytes()
+            ctype = "text/html; charset=utf-8"
+        elif self.path.startswith("/api/decide/count"):
+            body = json.dumps(decide_tab.count(), ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif self.path.startswith("/api/decide"):         # вкладка «👉 Решения»: всё, что ждёт юзера
+            body = json.dumps(decide_tab.feed(), ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif self.path.startswith("/api/checks"):         # вкладка «🔎 Проверки»: журнал автопроверки сдачи (check_tab.py)
+            body = json.dumps(check_tab.data(), ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        elif self.path.startswith("/decide") or self.path.startswith("/api/page/decide"):   # /api/page/… — см. progress_dashboard.html
+            body = (ROOT / "decide.html").read_bytes()
+            ctype = "text/html; charset=utf-8"
+        elif self.path.startswith("/checks") or self.path.startswith("/api/page/checks"):
+            body = (ROOT / "checks.html").read_bytes()
+            ctype = "text/html; charset=utf-8"
         elif self.path.startswith("/api/tests/one"):
             tid = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("id", [""])[0]
             body = json.dumps(test_one(tid), ensure_ascii=False).encode("utf-8")
@@ -1962,6 +2053,11 @@ class HA(H):
 WORKER_LOCK = None
 
 
+def worker_port() -> int:
+    """--port N: запасной порт, когда прежний рабочий завершён, но Windows его не отпускает (29.12: завис на обращении к NAS)."""
+    return int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else WORKER_PORT
+
+
 def worker_lock() -> bool:
     """Рабочий процесс — только один. 24.12: рабочий 3 с не отвечал под нагрузкой, передний поднял второй рядом, и оба слали
     альбомы в Телеграм (Windows пускает двоих на один порт). Замок снимает сама Windows, когда процесс завершился."""
@@ -1969,7 +2065,8 @@ def worker_lock() -> bool:
     if os.name != "nt":
         return True
     import msvcrt
-    f = open(OUT / "_work" / "_dash_worker.lock", "a+b")
+    pt = worker_port()
+    f = open(OUT / "_work" / ("_dash_worker.lock" if pt == WORKER_PORT else f"_dash_worker_{pt}.lock"), "a+b")
     f.seek(1024)                                           # за концом файла: читать файл замок не мешает
     try:
         msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
@@ -2010,9 +2107,12 @@ def main() -> int:
     threading.Thread(target=projects_tab.scan_loop, daemon=True).start()
     threading.Thread(target=projects_loop, daemon=True).start()
     threading.Thread(target=tasks_tab.loop, daemon=True).start()
+    threading.Thread(target=check_loop, daemon=True).start()
+    decide_tab.init(sys.modules[__name__])
+    events_tab.init(sys.modules[__name__])
     if worker:                                            # только для переднего процесса, наружу не смотрит
         ThreadingHTTPServer.daemon_threads = True
-        ThreadingHTTPServer(("127.0.0.1", WORKER_PORT), H).serve_forever()
+        ThreadingHTTPServer(("127.0.0.1", worker_port()), H).serve_forever()
         return 0
     threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", PUBLIC_PORT), HA).serve_forever, daemon=True).start()
     print(f"прогресс: http://localhost:{PORT} · с паролем (для доступа снаружи): http://localhost:{PUBLIC_PORT}", flush=True)

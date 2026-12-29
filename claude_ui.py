@@ -248,12 +248,16 @@ def send(sid: str, title: str, transcript: Path, text: str) -> dict:
     ok = False
     want = norm(text)[:200]                                   # многострочный текст приходит в <pasted_content …>
     t = time.time()
-    while time.time() - t < 12 and not ok:
+    while time.time() - t < (4 if queue else 12) and not ok:
         time.sleep(0.5)
         ok = any(norm(user_text(d)).startswith(want) for d in tail_entries(transcript, start)) or \
             _queued(transcript, start, want)
     if back and back != title:
         open_chat_by_title(back)
+    if not ok and queue:
+        # 29.12: чат занят → приложение держит вопрос у себя и пишет его в историю только в конце текущего ответа (18:06 → 18:22).
+        # Раньше это считалось «не ушло», и «Ещё раз» отправляло его дважды.
+        return {"ok": False, "queued": True, "msg": "в очереди чата", "offset": start}
     if not ok:
         return {"ok": False, "msg": "вопрос не появился в истории чата за 12 с — проверьте поле ввода в приложении",
                 "offset": start}

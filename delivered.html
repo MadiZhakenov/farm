@@ -62,7 +62,7 @@ nav.tabs a i{font-size:20px}nav.tabs a span{overflow:hidden;text-overflow:ellips
 .f{display:flex;gap:6px;width:100%}.f button{flex:1;padding:10px 0;font-size:14px}
 .r{flex-direction:column;gap:4px}.cp{padding:6px 10px}}
 </style></head><body><div class="w">
-<header class="top"><h1>✅ Сдано</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done" class="on"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends"><i>📈</i><span>Тренды</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=5"></script>
+<header class="top"><h1>✅ Сдано</h1><nav class="tabs"><a href="/decide"><i>👉</i><span>Решения</span></a><a href="/events"><i>🔔</i><span>События</span></a><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done" class="on"><i>✅</i><span>Сдано</span></a><a href="/checks"><i>🔎</i><span>Проверки</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends"><i>📈</i><span>Тренды</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=7"></script>
 <div class="m">Всё, что сдано на NAS. <b>«Сдано полностью»</b> = все папки из отчёта о сдаче есть на NAS, в каждой столько роликов
 (каруселей), сколько написано в её названии, пустых и битых файлов нет. Если команда уже забрала файлы с NAS, страница помнит, сколько было при сдаче. Считается по самому NAS и обновляется само.</div>
 <div class="sum" id="SUM"></div>
@@ -78,7 +78,8 @@ const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 
 if(location.port!=="8767")document.getElementById("out").hidden=false;
 const ST={ok:["ok","✅ сдано полностью"],short:["warn","⚠ не хватает"],bad:["bad","⚠ битые файлы"],missing:["bad","❌ папки нет на NAS"],
   writing:["wait","⏳ ещё копируется"],building:["wait","⏳ ещё собирается — на NAS после сборки"],count:["wait","… считаю NAS"],none:["none","без ссылок на NAS"],
-  taken:["ok","✅ сдано · файлы уже забрали"],gone:["none","✅ сдано · папки уже убрали с NAS"],less:["warn","⚠ на NAS меньше, чем сдавали?"],nodrive:["bad","⚠ IG не на Google Drive"]};
+  taken:["ok","✅ сдано · файлы уже забрали"],gone:["none","✅ сдано · папки уже убрали с NAS"],less:["warn","⚠ на NAS меньше, чем сдавали?"],nodrive:["bad","⚠ IG не на Google Drive"],
+  check:["wait","🔎 Клод проверяет файлы"],checkbad:["bad","❌ проверка нашла брак"]};
 let D=null, filt="all";
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const pad=n=>String(n).padStart(2,"0");
@@ -169,7 +170,7 @@ function render(){
   if(!D)return;const q=document.getElementById("Q").value.trim(),now=Date.now()/1000;
   const real=D.projects.filter(p=>!p.dir.startsWith("_"));
   const today=real.filter(p=>dayName(p.at)==="сегодня").length,week=real.filter(p=>now-p.at<7*86400).length;
-  const PR=["short","less","bad","missing"],prob=real.filter(p=>PR.includes(p.state)).length;
+  const PR=["short","less","bad","missing","checkbad"],prob=real.filter(p=>PR.includes(p.state)).length;
   const S=document.getElementById("SUM");S.innerHTML="";
   [[real.length,"проектов сдано"],[today,"сегодня"],[week,"за 7 дней"],[prob,"с проблемами"]].forEach(([n,t])=>{const d=el("div","m");d.append(el("b",null,n),document.createTextNode(t));S.append(d)});
   const info=el("div","m");info.textContent=D.pass_done?`NAS проверен ${dt(D.scan_t)} · папок посчитано ${D.counted}`:`NAS считается первый раз: ${D.counted} папок… (страница обновится сама)`;S.append(info);

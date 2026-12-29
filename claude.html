@@ -108,7 +108,7 @@ h1{font-size:18px}nav.tabs{margin-left:0;width:100%;flex-wrap:nowrap;gap:4px}
 nav.tabs a{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;padding:8px 0;font-size:11.5px;letter-spacing:-.2px}
 nav.tabs a i{font-size:20px}nav.tabs a span{overflow:hidden;text-overflow:ellipsis;max-width:100%}.q{max-width:92%}}
 </style></head><body><div class="w">
-<div class="stick"><header class="top"><h1>🤖 Клод</h1><nav class="tabs"><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends"><i>📈</i><span>Тренды</span></a><a href="/claude" class="on"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=5"></script>
+<div class="stick"><header class="top"><h1>🤖 Клод</h1><nav class="tabs"><a href="/decide"><i>👉</i><span>Решения</span></a><a href="/events"><i>🔔</i><span>События</span></a><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/checks"><i>🔎</i><span>Проверки</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends"><i>📈</i><span>Тренды</span></a><a href="/claude" class="on"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=7"></script>
 <div class="chips" id="C"></div></div>
 <div class="bar"><div class="m" id="INFO"></div></div>
 <div id="W"></div>
@@ -225,9 +225,10 @@ function jobBox(job){const p=el("div","pend");
   if(job.state==="wait"){p.append(el("span","idle"));
     const f=el("button","btn","Отправить сейчас");f.onclick=async()=>{await post("force",{c:cur});loadThread(true)};p.append(f)}
   else if(job.state==="sending")p.append(el("span",null,"📤 вставляю вопрос в приложение…"));
+  else if(job.state==="queued")p.append(el("span",null,"✓ в очереди: чат прочитает, когда закончит текущий ответ"));
   else{p.append(el("span",null,"⚠ не ушло: "+(job.err||"")));const f=el("button","btn","Ещё раз");
     f.onclick=async()=>{const q=job.q;await post("cancel",{c:cur});await post("ask",{c:cur,q});loadThread(true)};p.append(f)}
-  if(job.state!=="sending"){const x=el("button","btn","Отменить");
+  if(job.state!=="sending"&&job.state!=="queued"){const x=el("button","btn","Отменить");
     x.onclick=async()=>{const r=await post("cancel",{c:cur});if(r.q&&!job.aid&&!T.value.trim()){T.value=r.q;grow()}loadThread(true)};p.append(x)}
   return p}
 // → true, если что-то в переписке поменялось
@@ -427,4 +428,7 @@ setInterval(()=>{if(!document.hidden)loadThread()},1500);
 setInterval(()=>{if(!document.hidden)loadChats()},10000);
 onBack(()=>{loadChats();loadThread()});
 addEventListener("dash",e=>{if(document.hidden)return;if(e.detail.startsWith("/api/claude/thread"))loadThread();else if(e.detail.startsWith("/api/claude/chats"))loadChats()});   // толчок «изменилось» (21.12)
+// этот чат открыт на экране — сервер не шлёт про него уведомление (events_tab.py, 29.12)
+const here=()=>{if(!document.hidden&&document.hasFocus()&&cur)fetch("/api/push/here",{method:"POST",headers:{"Content-Type":"application/json","X-Farm":"1"},body:JSON.stringify({c:cur})}).catch(()=>{})};
+here();setInterval(here,12000);
 </script></body></html>

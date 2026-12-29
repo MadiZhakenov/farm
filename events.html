@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>События</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Прогресс">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d1117">
+<style>
+body{background:#0d1117;color:#e6edf3;font:15px system-ui,sans-serif;margin:0;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(50px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+html,body{overflow-x:hidden}
+.w{max-width:760px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.m{color:#8b949e;font-size:13px;line-height:1.45}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+@media (max-width:600px){body{padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(50px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}h1{font-size:18px}}
+button{font:inherit;cursor:pointer}
+.pb{background:#161b22;border:1px solid #30363d;border-radius:14px;padding:14px}
+.pb .rw{display:flex;gap:12px;align-items:center}.pb .rw>div{flex:1;min-width:0;line-height:1.4}
+.pb b{font-weight:600}.big{flex:none;background:#238636;border:1px solid #2ea043;color:#fff;font-weight:600;border-radius:11px;padding:12px 18px}
+.sm{flex:none;background:#21262d;border:1px solid #30363d;color:#e6edf3;border-radius:9px;padding:9px 13px;font-size:14px}
+.pb details{margin-top:10px}.pb summary{cursor:pointer;color:#8b949e;font-size:14px;padding:4px 0}
+.op{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #21262d;cursor:pointer;line-height:1.35}.op span{flex:1;min-width:0}
+.op input{appearance:none;flex:none;width:44px;height:26px;border-radius:13px;background:#30363d;position:relative;margin:0;cursor:pointer;transition:background .15s}
+.op input:before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#e6edf3;transition:transform .15s}
+.op input:checked{background:#238636}.op input:checked:before{transform:translateX(18px)}.op input:focus-visible{outline:2px solid #58a6ff;outline-offset:2px}
+.dv{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #21262d;font-size:14px}.dv>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.er{color:#ff7b72}.gr{color:#56d364}
+.fl{display:flex;gap:7px;overflow-x:auto;margin:16px -10px 0;padding:0 10px 2px;scrollbar-width:none}.fl::-webkit-scrollbar{display:none}
+.fl button{flex:none;background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:18px;padding:8px 13px;font-size:14px}.fl button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+#Q{box-sizing:border-box;width:100%;margin-top:10px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:10px;padding:11px 12px;font:16px system-ui,sans-serif}#Q:focus{outline:none;border-color:#58a6ff}
+.day{margin:22px 0 4px;color:#8b949e;font-size:14px}
+.e{display:flex;gap:11px;padding:11px 8px;margin:0 -8px;border-radius:10px;color:inherit;text-decoration:none;align-items:flex-start}a.e:hover{background:#161b22}
+.e .i{flex:none;width:24px;text-align:center;font-size:17px;line-height:1.35}.e .x{flex:1;min-width:0}.e .h{line-height:1.38;overflow-wrap:anywhere}
+.e .b{color:#8b949e;font-size:14px;line-height:1.42;margin-top:2px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.e .tm{flex:none;color:#8b949e;font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}.e.bad .h{color:#ff7b72}.e.new{animation:nw 2.5s}
+@keyframes nw{from{background:#0f2440}}
+.more{display:block;width:100%;margin-top:14px;background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:10px;padding:13px}
+.em{color:#8b949e;text-align:center;margin:44px 0;line-height:1.5}
+</style></head><body><div class="w">
+<header class="top"><h1>🔔 События</h1><nav class="tabs"><a href="/decide"><i>👉</i><span>Решения</span></a><a href="/events" class="on"><i>🔔</i><span>События</span></a><a href="/"><i>📊</i><span>Прогресс</span></a><a href="/tasks"><i>📋</i><span>Задачи</span></a><a href="/projects"><i>📁</i><span>Проекты</span></a><a href="/tests"><i>🧪</i><span>Тесты</span></a><a href="/done"><i>✅</i><span>Сдано</span></a><a href="/checks"><i>🔎</i><span>Проверки</span></a><a href="/launch"><i>⏳</i><span>Очередь</span></a><a href="/trends"><i>📈</i><span>Тренды</span></a><a href="/claude"><i>🤖</i><span>Клод</span></a><a href="/logout" id="out" hidden><i>🚪</i><span>Выйти</span></a></nav></header><script src="/nav.js?v=7"></script>
+<div class="pb" id="PB"><div class="rw"><div id="PT"></div><button id="PG" type="button" hidden></button></div>
+<details id="PD" hidden><summary>Что присылать</summary><div id="PO"></div></details>
+<details id="DD" hidden><summary>Устройства</summary><div id="DL"></div></details></div>
+<div class="fl" id="FL"></div><input id="Q" type="search" placeholder="Поиск: 2675, NAS, Яндекс" autocomplete="off">
+<div id="L"></div></div>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const login=r=>{if(r.status===401||r.status===403){location.href="/login";throw 0}return r};
+const btn=(c,x,f)=>{const b=el("button",c,x);b.type="button";b.onclick=f;return b};
+const pad=n=>String(n).padStart(2,"0"),hm=s=>{const d=new Date(s*1000);return pad(d.getHours())+":"+pad(d.getMinutes())};
+function day(s){const d=new Date(s*1000),n=new Date(),y=new Date(n);y.setDate(n.getDate()-1);
+  return d.toDateString()===n.toDateString()?"Сегодня":d.toDateString()===y.toDateString()?"Вчера":pad(d.getDate())+"."+pad(d.getMonth()+1)}
+const IC={answer:"🤖",ask:"👉",bad:"⚠️",task:"📋",test:"🧪",done:"✅",batch:"🎬",me:"👤",sys:"🖥"};
+async function post(a,o){try{return await (login(await fetch("/api/push/"+a,{method:"POST",headers:{"Content-Type":"application/json","X-Farm":"1"},body:JSON.stringify(o||{})}))).json()}catch(e){return{ok:false,msg:"нет связи с ПК"}}}
+
+// ---------- журнал
+let kind="",q="",ROWS=[],MORE=false,top0=0,KN={},last="";
+const url=b=>"/api/log?k="+kind+(q?"&q="+encodeURIComponent(q):"")+(b?"&before="+b:"");
+function row(e){const a=el(e.u?"a":"div","e"+(e.k==="bad"?" bad":"")+(top0&&e.id>top0?" new":""));if(e.u)a.href=e.u;
+  const x=el("div","x");x.append(el("div","h",e.ti));if(e.b)x.append(el("div","b",e.b));a.append(el("div","i",IC[e.k]||"•"),x,el("div","tm",hm(e.t)));return a}
+function draw(){const L=$("L");L.innerHTML="";let d="";for(const e of ROWS){const y=day(e.t);if(y!==d){L.append(el("div","day",y));d=y}L.append(row(e))}
+  if(!ROWS.length)L.append(el("div","em",q||kind?"Ничего не нашлось.":"Журнал только начался. Каждое событие появится здесь само."));
+  if(MORE)L.append(btn("more","Показать раньше",async ev=>{ev.target.disabled=true;const r=await (login(await fetch(url(ROWS[ROWS.length-1].t)))).json();ROWS=ROWS.concat(r.events);MORE=r.more;draw()}));
+  top0=Math.max(top0,...ROWS.map(e=>e.id),0)}
+function chips(){const F=$("FL");if(F.children.length)return;for(const[k,n]of[["","Все"],...Object.entries(KN)]){const b=btn(k===kind?"on":"",n,()=>{kind=k;[...F.children].forEach(z=>z.classList.toggle("on",z===b));ROWS=[];last="";top0=0;load()});F.append(b)}}
+async function load(){const u=url();let t;try{t=await (login(await fetch(u,{cache:"no-cache"}))).text()}catch(e){return}if(u!==url()||t===last)return;last=t;const r=JSON.parse(t);KN=r.kinds;chips();
+  if(ROWS.length>r.events.length&&r.events.length){const ids=new Set(r.events.map(e=>e.id));ROWS=r.events.concat(ROWS.filter(e=>!ids.has(e.id)&&e.t<=r.events[r.events.length-1].t))}else{ROWS=r.events;MORE=r.more}draw()}
+let qt;$("Q").oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{q=$("Q").value.trim();ROWS=[];last="";top0=0;load()},250)};
+const go=()=>{if(!document.hidden&&getSelection().isCollapsed)load()};
+load();setInterval(go,5000);document.addEventListener("visibilitychange",go);addEventListener("focus",go);
+addEventListener("dash",e=>{if(/^\/api\/log/.test(e.detail))go();if(/^\/api\/push/.test(e.detail)&&!document.hidden)info()});
+
+// ---------- уведомления
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const app=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
+const can="serviceWorker"in navigator&&"PushManager"in window&&"Notification"in window;
+const dev=()=>{const u=navigator.userAgent,b=/Edg\//.test(u)?"Edge":/Firefox/.test(u)?"Firefox":/Chrome\//.test(u)?"Chrome":"Safari";return ios?"iPhone":/Android/.test(u)?"Android, "+b:/Windows/.test(u)?"ПК, "+b:b};
+const raw=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)),c=>c.charCodeAt(0));
+let INF=null,SUB=null,busy=false;
+const sid=async s=>s?[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s.endpoint)))].slice(0,6).map(b=>b.toString(16).padStart(2,"0")).join(""):"";
+async function reg(){return await navigator.serviceWorker.getRegistration("/")||await navigator.serviceWorker.register("/sw.js")}
+function txt(h,s,c){const T=$("PT");T.innerHTML="";T.append(el("b",c||null,h));if(s)T.append(el("div","m",s))}
+async function info(){try{INF=await (login(await fetch("/api/push",{cache:"no-cache"}))).json()}catch(e){return}
+  if(can&&!busy){try{SUB=await (await reg()).pushManager.getSubscription()}catch(e){}}paint()}
+async function paint(){const id=await sid(SUB),me=INF.devs.find(d=>d.id===id),G=$("PG");G.hidden=true;G.disabled=false;G.className="big";G.onclick=on;
+  if(!can)ios&&!app?txt("Уведомления на iPhone","Открой сайт с иконки «Прогресс» на экране «Домой», там появится кнопка. В самом Safari Apple их не разрешает. Иконки нет: «Поделиться», «На экран Домой»."):txt("Уведомления","Этот браузер их не умеет. Открой сайт в Chrome, Edge или с иконки на телефоне.");
+  else if(Notification.permission==="denied")txt("Уведомления запрещены",ios?"Разреши: Настройки, Уведомления, «Прогресс».":"Разреши их для этого сайта: значок слева от адреса.");
+  else if(me&&Notification.permission==="granted"){txt("Уведомления включены",me.err?"Последнее не ушло: "+me.err:"На этом устройстве: "+me.name,me.err?"er":"gr");G.hidden=false;G.className="sm";G.textContent="Проверить";
+    G.onclick=async()=>{G.disabled=true;const r=await post("test",{id});G.disabled=false;if(!r.ok)alert("Не ушло: "+(r.msg||""));info()}}
+  else{txt("Уведомления на этом устройстве","Клод ответил или ждёт тебя: придёт, даже когда сайт закрыт.");G.hidden=false;G.textContent="Включить"}
+  const O=$("PO");$("PD").hidden=!INF.devs.length;O.innerHTML="";
+  const sw=(k,n,s)=>{const l=el("label","op"),i=el("input"),x=el("span",null,n);i.type="checkbox";i.checked=!!INF.prefs[k];if(s)x.append(el("div","m",s));i.onchange=async()=>{INF.prefs[k]=i.checked;const r=await post("pref",{k,v:i.checked});if(!r.ok){i.checked=!i.checked;alert(r.msg)}};l.append(x,i);O.append(l)};
+  const H={test:"уже приходят в Телеграм",done:"уже приходят в Телеграм",batch:"началась, собрана",task:"новые задачи",bad:"брак, NAS, диск, сборка встала",ask:"вопрос с вариантами, партия ждёт запуска",answer:"ответ на твоё сообщение или чат ждёт тебя"};
+  for(const[k,n]of Object.entries(INF.kinds))sw(k,n,H[k]);sw("away","Не присылать, пока я за ПК","если мышь или клавиатуру трогали за последнюю минуту");
+  const L=$("DL");$("DD").hidden=!INF.devs.length;L.innerHTML="";for(const d of INF.devs){const r=el("div","dv"),x=el("div");x.append(d.name+(d.id===id?" (это устройство)":""),el("div",d.err?"er":"m",d.err||(d.ok?"последнее дошло "+day(d.ok).toLowerCase()+" в "+hm(d.ok):"ещё ничего не приходило")));
+    r.append(x,btn("sm","Отключить",async()=>{await post("unsub",{id:d.id});if(d.id===id&&SUB){try{await SUB.unsubscribe()}catch(e){}SUB=null}info()}));L.append(r)}}
+async function on(){busy=true;const G=$("PG");G.disabled=true;
+  try{const p=await Notification.requestPermission();if(p!=="granted")return;
+    const r=await reg();await navigator.serviceWorker.ready;let s=await r.pushManager.getSubscription();
+    if(s&&s.options&&s.options.applicationServerKey&&btoa(String.fromCharCode(...new Uint8Array(s.options.applicationServerKey)))!==btoa(String.fromCharCode(...raw(INF.key)))){await s.unsubscribe();s=null}
+    SUB=s||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw(INF.key)});
+    const a=await post("sub",{sub:SUB.toJSON(),name:dev()});if(!a.ok){alert("Не включилось: "+a.msg);return}
+    const t=await post("test",{id:a.id});if(!t.ok)alert("Подписка есть, но проверочное не ушло: "+t.msg)}
+  catch(e){alert("Не включилось: "+(e.message||e))}finally{busy=false;G.disabled=false;info()}}
+info();
+</script></body></html>
