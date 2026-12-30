@@ -150,6 +150,11 @@ PLAN_M = {
     "left1": ["K6", "K7"], "water": ["K7", "K4", "K10"], "repair": ["K7", "K6"],
 }
 STREAM = None
+# настройки для повторов формата (2676/2695); по умолчанию — ровно как сдано в 2619
+GAME_DEC = ["-c:v", "h264_cuvid", "-surfaces", "8"]     # распаковка игры; под нехваткой видеопамяти cuvid портит кадры
+STK_TAIL = 1.7                                         # за сколько до конца уходит стикер
+SOFT_CHAT = 0                                          # > 0: чат игры в верхних SOFT_CHAT px кадра мягко растворён (маска с плавным краем)
+FRAME_CHECK = None                                     # f(готовый, сведения) → список плохих кадров; ролик с ними не выходит
 
 
 def streamers() -> dict:
@@ -464,6 +469,19 @@ def gradient_png(y0: int, y1: int, alpha: float, key: str) -> Path:
     return fp
 
 
+def soft_mask(h: int) -> Path:
+    """Маска растворения чата: 1 сверху, плавно к 0 внизу (без видимой границы)."""
+    fp = LOCAL / "lay2" / f"soft2_{h}.png"
+    fp.parent.mkdir(parents=True, exist_ok=True)
+    if not fp.exists():
+        t = np.linspace(0, 1, h)
+        a = np.where(t < 0.8, 1.0, 0.5 + 0.5 * np.cos(np.pi * (t - 0.8) / 0.2))
+        tmp = fp.with_suffix(f".{os.getpid()}.png")
+        Image.fromarray(np.repeat((a * 255).astype(np.uint8)[:, None], W, 1), "L").save(tmp)
+        tmp.replace(fp)
+    return fp
+
+
 def ease_expr(keys: list[tuple[float, float]], lo: float, hi: float) -> str:
     """Центр кадра по ключам (время ролика) → выражение x левого края кропа (плавно, косинус)."""
     keys = sorted(keys)
@@ -641,19 +659,19 @@ def build(v: dict, dest: Path) -> dict:
     for k, (a, b, t) in enumerate(glines):
         nb = glines[k + 1][0] if k + 1 < len(glines) else L
         b2 = min(b + 0.3, nb, L)
-        yy = gsub_y + 70 if a < 3.4 else gsub_y        # пока виден хук — реплика ниже хука
+        yy = gsub_y + 70 if a < 3.4 else m.get("gsub_y", gsub_y) if not split else gsub_y   # пока виден хук — реплика ниже хука
         add("gsub", t, lambda t=t: X.sub_frames(t, YEL, 46), W // 2, yy, a, b2)
     for a, b, t in slines:
         yy = ssub_y if split else max(gsub_y + 140, sy + 60)
         add("ssub", t, lambda t=t: X.sub_frames(t, CYAN, 54), W // 2, yy, a, min(b + 0.35, L))
     sa, sb = m.get("st_at", (m["e"] + 0.35, m["e"] + 2.5))
     sa, sb = sa - g0 if "st_at" in m else m["e"] - g0 + 0.35, sb - g0 if "st_at" in m else m["e"] - g0 + 2.5
-    if m.get("sticker") and 0 < sa < L - 1.8:
-        add("stk", m["sticker"], lambda: X.sticker_frames(m["sticker"], -4.0), W // 2, stick_y, sa, min(L - 1.7, sb))
+    if m.get("sticker") and 0 < sa < L - STK_TAIL - 0.1:
+        add("stk", m["sticker"], lambda: X.sticker_frames(m["sticker"], -4.0), W // 2, stick_y, sa, min(L - STK_TAIL, sb))
     # финальной капсулы «ПРОМОКОД SWAGA» нет: ТЗ — промокод один раз, с первой секунды до конца (юзер 29.12: «разве тз
     # просит дважды показывать промо?»)
     # --- входы и граф
-    ins = ["-ss", f"{g0:.3f}", "-t", f"{L + 0.5:.3f}", "-c:v", "h264_cuvid", "-surfaces", "8", "-i", str(FIX)]
+    ins = ["-ss", f"{g0:.3f}", "-t", f"{L + 0.5:.3f}", *GAME_DEC, "-i", str(FIX)]
     pf = []                                             # куски стримера в кадрах: (вход, кадров, обратно)
     for p_ in pieces:
         n_p = int(round(p_["b"] * FPS)) - int(round(p_["a"] * FPS))
@@ -681,6 +699,14 @@ def build(v: dict, dest: Path) -> dict:
         fc += [f"[gb]scale=270:480,boxblur=10:2,scale={W}:{H},eq=brightness=-0.12:saturation=0.8[bg]",
                f"[bg][g]overlay=0:{band_y}:format=yuv420[b0]"]
     del g_out
+    if SOFT_CHAT:                                       # строки чата не спорят с хуком и промокодом
+        sh_ = e2(SOFT_CHAT * (band_h / H))
+        i_m = i_au + 1
+        ins += ["-i", str(soft_mask(sh_))]
+        fc[-1] = fc[-1].replace("[b0]", "[b00]")
+        fc += [f"[b00]split=2[b01][b02]", f"[b02]crop={W}:{sh_}:0:{band_y},scale=90:{e2(sh_ / 12)}:flags=area,boxblur=3:2,scale={W}:{sh_}:flags=bicubic,format=yuv420p[sc]",
+               f"[{i_m}:v]format=gray,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N,trim=end_frame={nf}[sm]",
+               f"[sc][sm]alphamerge[sa]", f"[b01][sa]overlay=0:{band_y}:format=yuv420:shortest=1[b0]"]
     fc += [f"[{i_gr}:v]format=yuva420p,loop=loop=-1:size=1:start=0,settb=1/{FPS},setpts=N,trim=end_frame={nf}[gr]",
            f"[b0][gr]overlay=0:{grad_y}:format=yuv420[b1]"]
     for k, (clip, n_p, rv) in enumerate(pf):
@@ -743,6 +769,18 @@ def build(v: dict, dest: Path) -> dict:
     if bad:
         part.unlink(missing_ok=True)
         raise RuntimeError(f"{dest.name}: плохие кадры {bad[:6]}")
+    if FRAME_CHECK:
+        k_ref = next(k for k, q in enumerate(fc) if q.endswith("[b1]")) + 1
+        box = [(0, W, sy, H, t_in, t_out)] if not split else []                # где кадр закрыт: стример и надписи
+        for fp, x, y, a, b in L_:
+            w_, h_ = Image.open(fp % 0).size
+            box.append((x, x + w_, y, y + h_, a, b))
+        k_w = ins.index(str(wav))                       # звук уже удалён — номера входов держим тишиной
+        ins2 = ins[:k_w - 7] + ["-f", "lavfi", "-i", "anullsrc"] + ins[k_w + 1:]
+        bad = FRAME_CHECK(part, dict(ins=ins2, fc=fc[:k_ref], out="b1", nf=nf, box=box, y0=640 if split else 0))
+        if bad:
+            part.unlink(missing_ok=True)
+            raise RuntimeError(f"{dest.name}: кадры не как в исходнике {bad[:6]}")
     part.replace(dest)
     return dict(glines=glines, slines=slines, pieces=[(p_["clip"], round(p_["a"], 2), round(p_["b"], 2),
                                                        round(p_["c0"], 2), p_["rev"]) for p_ in pieces])
